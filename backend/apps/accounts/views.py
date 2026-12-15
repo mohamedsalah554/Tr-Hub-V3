@@ -5,6 +5,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 
@@ -17,11 +18,16 @@ def csrf_token(request):
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [AnonRateThrottle]
 
     def post(self, request):
-        username = str(request.data.get("username", "")).strip()
+        username_value = request.data.get("username", "")
         password = request.data.get("password", "")
-        if not username or not isinstance(password, str) or not password:
+        if not isinstance(username_value, str) or not isinstance(password, str):
+            return Response({"detail": "Username and password are required."}, status=400)
+
+        username = username_value.strip()
+        if not username or not password:
             return Response({"detail": "Username and password are required."}, status=400)
 
         user = authenticate(request=request, username=username, password=password)
