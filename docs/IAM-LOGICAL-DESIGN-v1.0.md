@@ -1,0 +1,119 @@
+# IAM — Logical Design v1.0 (Review Draft)
+
+Status: **Review required — no database migrations or schema changes have been applied.**
+
+## 1. Purpose and boundaries
+
+IAM is responsible for authentication, account lifecycle, committee membership access, role assignment, permission evaluation, and session security. It does not own member profile details or organizational planning records.
+
+The V3 system serves exactly one Training & Development Committee in Qalyubia. There is no multi-committee or multi-governorate tenancy in this phase.
+
+## 2. Identity model
+
+Keep these concepts separate:
+
+- **User account**: credentials and authentication identity. Username is required; email is optional.
+- **Committee membership**: whether an account is an active member of the committee and its membership lifecycle.
+- **Organizational position**: the person's real committee position (Chair, Deputy Chair, Governorate Coordinator, Deputy Governorate Coordinator, or ordinary member). This is descriptive organizational data, not an authorization role.
+- **System role**: a technical role used to grant access.
+- **Permission**: a specific action a system role or an explicitly assigned grant allows.
+
+The platform Super Admin is a platform-level identity and is not a committee membership or committee organizational position.
+
+## 3. System roles
+
+| Role code | Assignment | Access baseline |
+|---|---|---|
+| `SUPER_ADMIN` | Exactly one platform account, provisioned internally | Platform setup and recovery; outside committee membership |
+| `ADMIN` | Chair, Governorate Coordinator, Deputy Governorate Coordinator | Same committee administration permission set |
+| `DEPUTY_ADMIN` | Deputy Chair | Broad committee administration access, with higher authority than MEMBER |
+| `MEMBER` | Other committee members | Assigned operational permissions only |
+
+The three committee positions mapped to `ADMIN` receive the same technical permissions. Their organizational positions remain distinct fields and must not be inferred from the role code.
+
+Multiple system roles per user are supported where explicitly assigned. The platform `SUPER_ADMIN` role is exclusive and cannot be combined with committee roles.
+
+## 4. Permission rules
+
+1. Deny by default. Every protected API endpoint must require authentication and an explicit permission check.
+2. The frontend may hide unavailable actions for usability, but backend authorization is authoritative.
+3. `ADMIN` has the committee-wide administrative permission set.
+4. `DEPUTY_ADMIN` has broad committee operational and management access and outranks `MEMBER`; it does not become platform `SUPER_ADMIN`.
+5. `MEMBER` receives only permissions explicitly assigned to that member or to the member role.
+6. Report export is restricted. It must be granted explicitly and must not be assumed from ordinary membership or broad read access.
+7. A user cannot grant permissions they do not hold. Role and permission assignment must be audited.
+8. Inactive accounts or inactive committee memberships cannot access committee APIs, regardless of previously assigned roles.
+9. The platform Super Admin's powers are limited to platform administration and recovery; committee operational access requires a separately assigned committee identity only if the approved policy later allows it. The current baseline keeps the Super Admin separate from committee membership.
+
+## 5. Provisioning and lifecycle
+
+- Public registration, invitations, OTP, verification codes, and mandatory email are out of scope.
+- Committee accounts are created by authorized administrators.
+- Creating a member, user account, committee membership, organizational position, and initial system role must be one atomic transaction.
+- If any part fails, none of the related records may be committed.
+- Deactivation must revoke committee access and invalidate active sessions.
+- Password changes and administrative credential resets must invalidate other active sessions.
+- The Super Admin is created only by the internal bootstrap command; the command must refuse to create a second platform Super Admin.
+
+## 6. Authorization evaluation
+
+For every request to a committee resource:
+
+1. Authenticate the session.
+2. Confirm the account is active.
+3. Confirm the committee membership exists and is active.
+4. Resolve the user's active system roles and effective permissions.
+5. Check the required permission for the requested action and resource scope.
+6. Deny if any required condition is missing.
+7. Record security-sensitive and administrative changes in the central Audit Log.
+
+The system must not trust role names, user IDs, membership IDs, or permission claims supplied by the browser without resolving them server-side.
+
+## 7. Logical entities proposed for the physical schema
+
+These are logical responsibilities, not a final table naming or migration commitment:
+
+- User account (existing custom Django user)
+- Committee membership
+- Organizational position reference
+- System role
+- User-role assignment
+- Permission
+- Role-permission assignment
+- Optional direct user-permission grant (only if approved as necessary for member-specific assigned permissions)
+- Session/security event references for revocation and audit correlation
+
+The physical design must define uniqueness, foreign keys, active-state behavior, indexes, and transaction boundaries before migrations are written.
+
+## 8. API capability boundaries
+
+Expected IAM API capabilities (exact routes and serializers are part of implementation planning):
+
+- Read current authenticated identity and effective access summary.
+- List/search committee accounts and memberships for authorized administrators.
+- Create a member account and membership atomically.
+- Update account status and organizational position.
+- Assign/revoke approved committee roles and explicitly granted permissions.
+- Change/reset credentials through authorized flows.
+- Revoke sessions when access or credentials change.
+
+No public account-creation endpoint is permitted.
+
+## 9. Security and audit requirements
+
+Audit at minimum: account creation, activation/deactivation, role assignment/revocation, permission grant/revocation, password reset/change, session revocation, and Super Admin bootstrap attempts. Do not log raw passwords, session identifiers, CSRF tokens, or database credentials.
+
+Permission checks must be tested at API level, including anonymous access, inactive accounts, inactive memberships, cross-user escalation attempts, restricted exports, and role changes.
+
+## 10. Acceptance criteria before physical schema approval
+
+- Account, membership, organizational position, system role, and permission are distinct concepts.
+- Exactly one platform Super Admin is enforced.
+- The three `ADMIN` committee positions have identical technical permissions.
+- `DEPUTY_ADMIN` has broader authority than `MEMBER` but is not a platform Super Admin.
+- `MEMBER` permissions are explicitly assigned.
+- Report export is restricted and explicit.
+- Member + account + membership + role provisioning is atomic.
+- Deactivation and credential changes revoke relevant sessions.
+- All authorization is enforced server-side and sensitive changes are auditable.
+- No schema migration is created until this logical design and the physical database design are approved.
