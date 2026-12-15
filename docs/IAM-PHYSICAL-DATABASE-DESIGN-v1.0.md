@@ -1,6 +1,6 @@
 # IAM — Physical Database Design v1.0 (Review Draft)
 
-Status: **Draft for approval.** This document proposes PostgreSQL structures only. It has not been applied to Supabase, and no Django migration has been created.
+Status: **Approved v1.0 — approved by the project owner.** This document proposes PostgreSQL structures only. It has not been applied to Supabase, and no Django migration has been created.
 
 ## 1. Physical design decisions
 
@@ -241,13 +241,13 @@ Permissions must be approved as a complete matrix before seeding. `reports.expor
 
 ## 12. Approval checklist
 
-- [ ] Approve extending `accounts_user` with `session_version` and decide whether `must_change_password` is required.
-- [ ] Approve one membership per user for this single-committee deployment.
-- [ ] Approve the five organizational position reference values.
-- [ ] Approve the three committee roles and separation from platform Super Admin.
-- [ ] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
-- [ ] Approve global session revocation via `session_version`.
-- [ ] Approve restrictive deletion and historical retention rules.
-- [ ] Approve the detailed permission catalog separately before migrations.
+- [x] Approve extending `accounts_user` with `session_version`. `must_change_password` remains an optional implementation detail to confirm with the credential flow.
+- [x] Approve one membership per user for this single-committee deployment.
+- [x] Approve the five organizational position reference values.
+- [x] Approve the three committee roles and separation from platform Super Admin.
+- [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
+- [x] Approve global session revocation via `session_version`.
+- [x] Approve restrictive deletion and historical retention rules.
+- [ ] Detailed permission catalog to be approved separately before migrations.
 
 **No migration, SQL execution, Supabase schema change, or seed operation is authorized by this draft.**
