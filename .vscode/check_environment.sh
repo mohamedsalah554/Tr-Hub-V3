@@ -4,6 +4,11 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Safe, temporary development-only defaults for this diagnostic task.
+# These values are not written to project settings or production secrets.
+export DJANGO_DEBUG="${DJANGO_DEBUG:-1}"
+export DJANGO_SECRET_KEY="${DJANGO_SECRET_KEY:-codespaces-local-diagnostic-only-key-2026-not-for-production}"
+
 echo "=== TR Hub V3 | Safe Environment Check ==="
 echo
 echo "[1/5] Python"
