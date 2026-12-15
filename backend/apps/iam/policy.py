@@ -1,0 +1,156 @@
+"""Pure-Python IAM permission resolution.
+
+This module evaluates role baselines and direct grants only. Resource ownership,
+assignment, audience, confidentiality, and request authentication remain mandatory
+checks at the API/object-permission layer.
+"""
+from datetime import datetime, timezone
+
+from apps.iam.catalog import (
+    ADMIN_ONLY_RESTRICTED,
+    NEVER_GRANTABLE,
+    PERMISSIONS,
+    validate_permission_codes,
+)
+
+ACTIVE_MEMBERSHIP_STATUSES = frozenset({"ACTIVE"})
+SELF_SERVICE_PERMISSIONS = frozenset({
+    "iam.access.view_own",
+    "iam.passwords.change_own",
+    "members.profile.view_own",
+    "members.profile.update_own",
+})
+DEPUTY_AUDIT_PERMISSIONS = frozenset({"auditlog.operational_events.view"})
+
+
+def _admin_baseline():
+    # General ADMIN baseline includes privileged committee administration.
+    # General report export is intentionally never inherited.
+    return frozenset(PERMISSIONS) - NEVER_GRANTABLE - {"reports.export"}
+
+
+def _deputy_admin_baseline():
+    # Operational access across business modules, without privileged controls.
+    codes = set(PERMISSIONS) - ADMIN_ONLY_RESTRICTED - NEVER_GRANTABLE
+    codes -= {
+        "reports.export",
+        "auditlog.records.view",
+        "auditlog.configuration.manage",
+        "iam.roles.assign",
+        "iam.permissions.grant",
+        "foundation.security.manage",
+    }
+    # Deputy IAM access is limited to accounts and membership visibility.
+    codes -= {
+        "iam.accounts.create",
+        "iam.accounts.update",
+        "iam.accounts.activate",
+        "iam.accounts.deactivate",
+        "iam.memberships.manage",
+        "iam.positions.assign",
+        "iam.roles.view",
+        "iam.permissions.view",
+        "iam.sessions.revoke_all",
+        "iam.passwords.reset",
+    }
+    codes.add("auditlog.operational_events.view")
+    return frozenset(codes)
+
+
+ROLE_BASELINES = {
+    "ADMIN": _admin_baseline(),
+    "DEPUTY_ADMIN": _deputy_admin_baseline(),
+    # MEMBER receives no module-wide baseline.
+    "MEMBER": frozenset(),
+}
+
+
+def resolve_permissions(
+    *,
+    is_authenticated,
+    is_active,
+    membership_status=None,
+    roles=(),
+    grants=(),
+    now=None,
+):
+    """Return effective permission codes for one account.
+
+    grants items are mappings with: code, effect ('ALLOW'/'DENY'), optional
+    expires_at and revoked_at. Only MEMBER grants are accepted as ordinary
+    exceptions; ADMIN may receive the separately restricted reports.export
+    grant. Super Admin is deliberately not a committee role or bypass.
+    """
+    if not is_authenticated or not is_active:
+        return frozenset()
+
+    effective = set(SELF_SERVICE_PERMISSIONS)
+    if membership_status not in ACTIVE_MEMBERSHIP_STATUSES:
+        return frozenset(effective)
+
+    role_set = set(roles)
+    unknown_roles = role_set - set(ROLE_BASELINES)
+    if unknown_roles:
+        raise ValueError(f"Unknown IAM role(s): {', '.join(sorted(unknown_roles))}")
+
+    for role in role_set:
+        effective.update(ROLE_BASELINES[role])
+
+    current_time = now or datetime.now(timezone.utc)
+    validated_grants = []
+    for grant in grants:
+        code = grant.get("code")
+        validate_permission_codes([code])
+        if code in NEVER_GRANTABLE:
+            raise ValueError(f"Permission can never be granted: {code}")
+        effect = grant.get("effect")
+        if effect not in {"ALLOW", "DENY"}:
+            raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
+        if grant.get("revoked_at") is not None:
+            continue
+        expires_at = grant.get("expires_at")
+        if expires_at is not None and expires_at <= current_time:
+            continue
+        validated_grants.append((code, effect))
+
+    # Direct member grants are the approved exception mechanism.
+    # ADMIN has one explicit exception: per-account reports.export.
+    for code, effect in validated_grants:
+        if effect == "ALLOW":
+            if "MEMBER" in role_set:
+                if code not in ADMIN_ONLY_RESTRICTED and code != "reports.export":
+                    effective.add(code)
+            elif "ADMIN" in role_set and code == "reports.export":
+                effective.add(code)
+
+    # Explicit DENY always wins over any role-derived or direct ALLOW.
+    for code, effect in validated_grants:
+        if effect == "DENY":
+            effective.discard(code)
+
+    # Re-apply non-bypassable restrictions after all grants.
+    effective.difference_update(NEVER_GRANTABLE)
+    effective.discard("reports.export")
+    if "ADMIN" in role_set and any(
+        code == "reports.export" and effect == "ALLOW"
+        for code, effect in validated_grants
+    ) and not any(
+        code == "reports.export" and effect == "DENY"
+        for code, effect in validated_grants
+    ):
+        effective.add("reports.export")
+
+    return frozenset(effective)
+
+
+def has_permission(
+    permission_code,
+    *,
+    permissions,
+    scope_allowed,
+):
+    """Check action permission plus a caller-supplied record-scope decision."""
+    validate_permission_codes([permission_code])
+    if permission_code in NEVER_GRANTABLE:
+        return False
+    return permission_code in permissions and bool(scope_allowed)
