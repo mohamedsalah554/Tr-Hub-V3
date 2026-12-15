@@ -2,6 +2,23 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "TR Hub V3: Verify Frontend + Backend (Read-only)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/check_local_integration.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
       "label": "TR Hub V3: Check Supabase Connection (Read-only)",
       "type": "shell",
       "command": "bash",
