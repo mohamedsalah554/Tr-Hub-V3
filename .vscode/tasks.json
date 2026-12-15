@@ -103,6 +103,23 @@
         "panel": "dedicated",
         "clear": false
       }
+    },
+    {
+      "label": "TR Hub V3: Apply Initial Database Migrations (Supabase)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/apply_initial_database_migrations.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     }
   ]
 }
