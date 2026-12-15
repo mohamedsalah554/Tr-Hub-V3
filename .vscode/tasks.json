@@ -13,7 +13,7 @@
       "presentation": {
         "reveal": "always",
         "panel": "dedicated",
-        "clear": true
+        "clear": false
       },
       "runOptions": {
         "reevaluateOnRerun": true
