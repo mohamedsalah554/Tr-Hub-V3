@@ -35,12 +35,14 @@ class IamModelTests(TestCase):
             code="MEMBER",
             defaults={"name_ar": "عضو", "name_en": "Member"},
         )
-        self.permission = Permission.objects.create(
+        self.permission, _ = Permission.objects.get_or_create(
             code="planning.projects.view",
-            module="planning",
-            action="view",
-            name_ar="عرض المشروعات",
-            name_en="View projects",
+            defaults={
+                "module": "planning",
+                "action": "view",
+                "name_ar": "عرض المشروعات",
+                "name_en": "View projects",
+            },
         )
 
     def test_one_membership_per_user(self):
