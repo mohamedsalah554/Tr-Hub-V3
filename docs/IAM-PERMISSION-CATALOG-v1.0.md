@@ -198,15 +198,11 @@ Required security regression cases:
 - Survey response access follows survey audience and privacy settings.
 - Trainer evaluation data follows evaluator/subject assignment and confidentiality.
 
-## 6. Items requiring owner confirmation
+## 6. Approval record
 
-1. Confirm the exact action list and code names in this catalog.
-2. Confirm that the listed operational permissions are the intended DEPUTY_ADMIN baseline across all business modules.
-3. Confirm that survey response export is a separate sensitive permission, while general `reports.export` remains restricted to explicitly approved ADMIN accounts.
-4. Confirm that annual review finalization/reopening is part of the ADMIN baseline.
-5. Confirm that members receive no default module-wide access and instead receive record/action assignments, except self-service and survey participation.
+The project owner approved the complete permission catalog v1.0, including the exact action list and codes, DEPUTY_ADMIN operational baseline, separate survey-response export permission, restricted general report export, ADMIN-only annual review finalization/reopening, and record/action-assignment model for MEMBER.
 
-**Implementation gate:** This catalog must be approved before permission seeds and IAM endpoint enforcement are finalized. Database migrations and Supabase schema changes remain blocked until the complete database design is approved.
+**Implementation gate:** IAM permission definitions, endpoint enforcement, and automated tests may proceed against this approved catalog. Database migrations and Supabase schema changes remain blocked until the complete database design is approved.
 
 
 ## 7. Approval record
