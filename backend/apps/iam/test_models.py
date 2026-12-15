@@ -54,10 +54,9 @@ class IamModelTests(TestCase):
                 )
 
     def test_multiple_distinct_roles_can_be_assigned(self):
-        admin_role = Role.objects.create(
+        admin_role, _ = Role.objects.get_or_create(
             code="ADMIN",
-            name_ar="مسؤول",
-            name_en="Admin",
+            defaults={"name_ar": "مسؤول", "name_en": "Admin"},
         )
         MembershipRole.objects.create(membership=self.membership, role=self.role)
         MembershipRole.objects.create(membership=self.membership, role=admin_role)
