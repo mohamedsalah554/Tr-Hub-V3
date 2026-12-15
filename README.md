@@ -38,5 +38,10 @@ No additional modules are in scope for this phase.
 - Zero-budget development baseline; demo data only.
 - Training Impact Measurement is not an active module.
 
-## Current status
-Initial scaffold. IAM permissions, committee membership, domain schemas, migrations, APIs, and production security controls remain to be implemented and tested.
+## Start
+1. Copy `.env.example` to `.env` and set local-only values.
+2. Run `docker compose up --build`.
+3. Backend is exposed on http://localhost:8000 and frontend on http://localhost:5173.
+
+## Current implementation status
+This is an initial scaffold, not a completed production system. The custom user model and internal Super Admin bootstrap command are present. IAM permissions, committee membership, domain schemas, migrations, API endpoints, and production security controls remain to be implemented and tested.
