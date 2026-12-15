@@ -19,6 +19,23 @@
       }
     },
     {
+      "label": "TR Hub V3: Review Database Migration Plan (Read-only)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/review_migration_plan.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
       "label": "TR Hub V3: Check Supabase Connection (Read-only)",
       "type": "shell",
       "command": "bash",
