@@ -22,6 +22,16 @@ SELF_SERVICE_PERMISSIONS = frozenset({
 })
 DEPUTY_AUDIT_PERMISSIONS = frozenset({"auditlog.operational_events.view"})
 
+MEMBER_NON_GRANTABLE = frozenset(
+    code for code in PERMISSIONS
+    if code.startswith(("iam.", "foundation.security.", "auditlog."))
+) | frozenset({
+    "reports.export",
+    "surveys.responses.export",
+    "evaluation.annual_review.finalize",
+    "evaluation.annual_review.reopen",
+})
+
 
 def _admin_baseline():
     # General ADMIN baseline includes privileged committee administration.
@@ -103,6 +113,8 @@ def resolve_permissions(
         validate_permission_codes([code])
         if code in NEVER_GRANTABLE:
             raise ValueError(f"Permission can never be granted: {code}")
+        if "MEMBER" in set(roles) and code in MEMBER_NON_GRANTABLE and grant.get("effect") == "ALLOW":
+            raise ValueError(f"Permission cannot be granted to MEMBER: {code}")
         effect = grant.get("effect")
         if effect not in {"ALLOW", "DENY"}:
             raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
@@ -118,7 +130,7 @@ def resolve_permissions(
     for code, effect in validated_grants:
         if effect == "ALLOW":
             if "MEMBER" in role_set:
-                if code not in ADMIN_ONLY_RESTRICTED and code != "reports.export":
+                if code not in MEMBER_NON_GRANTABLE:
                     effective.add(code)
             elif "ADMIN" in role_set and code == "reports.export":
                 effective.add(code)
