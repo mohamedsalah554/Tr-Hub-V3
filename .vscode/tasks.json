@@ -6,18 +6,28 @@
       "type": "shell",
       "command": "bash",
       "args": [".vscode/check_environment.sh"],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
+      "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": false
-      },
-      "runOptions": {
-        "reevaluateOnRerun": true
-      }
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+    },
+    {
+      "label": "TR Hub V3: Generate Missing Migration",
+      "type": "shell",
+      "command": "bash",
+      "args": [".vscode/generate_migration.sh"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+    },
+    {
+      "label": "TR Hub V3: Run Backend + Frontend",
+      "type": "shell",
+      "command": "bash",
+      "args": [".vscode/run_full_stack.sh"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
     }
   ]
 }
