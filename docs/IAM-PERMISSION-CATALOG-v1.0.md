@@ -1,6 +1,6 @@
 # IAM — Permission Catalog v1.0 (Review Draft)
 
-Status: **Review draft — not yet approved.** The role baseline is derived from the approved IAM Permission Matrix v1.0. Permission codes and their exact action boundaries require owner review. No migrations, seed data, or Supabase schema changes are authorized.
+Status: **Approved v1.0 — approved by the project owner. This approval authorizes IAM implementation and automated tests, but does not authorize database migrations or Supabase schema changes.** The role baseline is derived from the approved IAM Permission Matrix v1.0. Permission codes and their exact action boundaries require owner review. No migrations, seed data, or Supabase schema changes are authorized.
 
 ## 1. Catalog rules
 
@@ -207,3 +207,10 @@ Required security regression cases:
 5. Confirm that members receive no default module-wide access and instead receive record/action assignments, except self-service and survey participation.
 
 **Implementation gate:** This catalog must be approved before permission seeds and IAM endpoint enforcement are finalized. Database migrations and Supabase schema changes remain blocked until the complete database design is approved.
+
+
+## 7. Approval record
+
+The project owner approved Permission Catalog v1.0, including the exact permission code set, bilingual labels, role baselines, sensitive permission restrictions, member-specific grant precedence, record-scope rules, and the listed security regression requirements.
+
+Implementation may proceed against this approved catalog. Any permission additions, removals, renames, or role-baseline changes require a reviewed revision. Database migrations, permission seed execution against Supabase, and schema changes remain blocked until the complete database design is separately finalized and approved.
