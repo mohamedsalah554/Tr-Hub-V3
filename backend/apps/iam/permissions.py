@@ -89,6 +89,25 @@ PERMISSION_CODES = frozenset(
 # Platform safety restrictions cannot be overridden by a committee role or member grant.
 HARD_DENIED_PERMISSIONS = frozenset({"auditlog.records.delete"})
 
+# Privileged capabilities cannot be escalated through a member-specific ALLOW.
+ADMIN_ONLY_RESTRICTED = frozenset({
+    "iam.accounts.create",
+    "iam.accounts.update",
+    "iam.accounts.activate",
+    "iam.accounts.deactivate",
+    "iam.memberships.manage",
+    "iam.positions.assign",
+    "iam.roles.assign",
+    "iam.permissions.grant",
+    "iam.sessions.revoke_all",
+    "iam.passwords.reset",
+    "foundation.security.manage",
+    "auditlog.configuration.manage",
+    "evaluation.annual_review.finalize",
+    "evaluation.annual_review.reopen",
+    "reports.export",
+})
+
 # Broad ADMIN baseline. General report export is intentionally excluded and
 # requires a separate account-level approval path.
 ADMIN_PERMISSIONS = PERMISSION_CODES - {"reports.export"}
@@ -210,15 +229,13 @@ def has_permission(
     if permission_code == "reports.export":
         return ADMIN in role_set and explicitly_approved_report_export and effect != "DENY"
 
+    if permission_code in ADMIN_ONLY_RESTRICTED and MEMBER in role_set:
+        return False
+
     if effect == "ALLOW":
-        # Individual grants are an exception for ordinary member permissions;
-        # they cannot create role/security administration powers.
-        if permission_code in {
-            "iam.roles.assign",
-            "iam.permissions.grant",
-            "foundation.security.manage",
-            "auditlog.configuration.manage",
-        }:
+        # Individual grants are exceptions for ordinary operational permissions.
+        # Privileged account/security capabilities are never member-escalatable.
+        if permission_code in ADMIN_ONLY_RESTRICTED:
             return False
         return True
 
