@@ -210,3 +210,17 @@ The project owner approved the complete permission catalog v1.0, including the e
 The project owner approved Permission Catalog v1.0, including the exact permission code set, bilingual labels, role baselines, sensitive permission restrictions, member-specific grant precedence, record-scope rules, and the listed security regression requirements.
 
 Implementation may proceed against this approved catalog. Any permission additions, removals, renames, or role-baseline changes require a reviewed revision. Database migrations, permission seed execution against Supabase, and schema changes remain blocked until the complete database design is separately finalized and approved.
+
+
+## 7. Approval record
+
+The project owner approved Permission Catalog v1.0, including:
+- the permission codes and bilingual labels listed in this catalog;
+- the operational permission baseline for DEPUTY_ADMIN across business modules;
+- separate sensitive permission handling for survey response export and general report export;
+- ADMIN-only annual review finalization and reopening by default;
+- record/action-assignment-based MEMBER access, subject to self-service and intended survey participation.
+
+This catalog is the approved baseline for implementation. Any change to permission codes, role grants, sensitive restrictions, or access scope must be documented as a reviewed revision.
+
+Database migrations, Supabase schema changes, and permission seed execution remain blocked until the full database design implementation gate is explicitly approved.
