@@ -6,7 +6,7 @@ from django.db.models import Q
 class UsernameOnlyUserManager(UserManager):
     """User manager that creates accounts without an email field."""
 
-    use_in_migrations = False
+    use_in_migrations = True
 
     def _create_user(self, username, email=None, password=None, **extra_fields):
         extra_fields.pop("email", None)
