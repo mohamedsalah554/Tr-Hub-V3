@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.iam.apps.IamConfig",
     "apps.foundation.apps.FoundationConfig",
+    "apps.iam.apps.IamConfig",
 ]
 
 MIDDLEWARE = [
