@@ -19,40 +19,6 @@
       }
     },
     {
-      "label": "TR Hub V3: Generate Missing Migration",
-      "type": "shell",
-      "command": "bash",
-      "args": [
-        ".vscode/generate_migration.sh"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": false
-      }
-    },
-    {
-      "label": "TR Hub V3: Review Generated Migration",
-      "type": "shell",
-      "command": "bash",
-      "args": [
-        ".vscode/review_generated_migration.sh"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": false
-      }
-    },
-    {
       "label": "TR Hub V3: Run Backend + Frontend",
       "type": "shell",
       "command": "bash",
@@ -71,7 +37,7 @@
       }
     },
     {
-      "label": "TR Hub V3: Verify Account Migrations",
+      "label": "TR Hub V3: Clean + Verify Account Migrations",
       "type": "shell",
       "command": "bash",
       "args": [
