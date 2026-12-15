@@ -6,7 +6,6 @@ class User(AbstractUser):
     """Authentication identity, intentionally independent from committee membership."""
     email = models.EmailField(blank=True)
     is_platform_super_admin = models.BooleanField(default=False, editable=False)
-    session_version = models.PositiveBigIntegerField(default=1, editable=False)
 
     @property
     def display_name(self) -> str:
