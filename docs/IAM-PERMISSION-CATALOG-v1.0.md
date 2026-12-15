@@ -224,3 +224,19 @@ The project owner approved Permission Catalog v1.0, including:
 This catalog is the approved baseline for implementation. Any change to permission codes, role grants, sensitive restrictions, or access scope must be documented as a reviewed revision.
 
 Database migrations, Supabase schema changes, and permission seed execution remain blocked until the full database design implementation gate is explicitly approved.
+
+
+## 7. Approval record
+
+The project owner approved this Permission Catalog v1.0, including:
+- the listed permission codes and bilingual labels;
+- the ADMIN, DEPUTY_ADMIN, and MEMBER baseline;
+- DEPUTY_ADMIN operational access without role/permission administration, security configuration, or default report export;
+- separate sensitive survey-response export and general report export restrictions;
+- ADMIN-only annual review finalization and reopening by default;
+- record/action assignment-based MEMBER access;
+- explicit member ALLOW/DENY grant precedence and the security test requirements.
+
+This approved catalog is the baseline for IAM implementation. Any policy change must be documented as a reviewed revision.
+
+**Implementation boundary:** IAM application code, permission definitions, endpoint mapping, and automated tests may proceed. Do not create or apply database migrations, seed database rows, or alter Supabase until the complete physical database design is approved for implementation and the project owner explicitly authorizes that database step.
