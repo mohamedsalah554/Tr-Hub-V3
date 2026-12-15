@@ -5,29 +5,70 @@
       "label": "TR Hub V3: Safe Environment Check",
       "type": "shell",
       "command": "bash",
-      "args": [".vscode/check_environment.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        ".vscode/check_environment.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     },
     {
       "label": "TR Hub V3: Generate Missing Migration",
       "type": "shell",
       "command": "bash",
-      "args": [".vscode/generate_migration.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        ".vscode/generate_migration.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
+    },
+    {
+      "label": "TR Hub V3: Review Generated Migration",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/review_generated_migration.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     },
     {
       "label": "TR Hub V3: Run Backend + Frontend",
       "type": "shell",
       "command": "bash",
-      "args": [".vscode/run_full_stack.sh"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "args": [
+        ".vscode/run_full_stack.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "isBackground": true,
       "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated", "clear": false }
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     }
   ]
 }
