@@ -108,3 +108,37 @@ class PermissionCatalogTests(SimpleTestCase):
 
     def test_audit_records_cannot_be_deleted(self):
         self.assertFalse(has_permission("auditlog.records.delete", roles=[ADMIN]))
+
+
+    def test_member_allow_cannot_escalate_privileged_capabilities(self):
+        restricted_codes = (
+            "iam.accounts.create",
+            "iam.accounts.deactivate",
+            "iam.memberships.manage",
+            "iam.positions.assign",
+            "iam.roles.assign",
+            "iam.permissions.grant",
+            "iam.sessions.revoke_all",
+            "iam.passwords.reset",
+            "foundation.security.manage",
+            "auditlog.configuration.manage",
+            "evaluation.annual_review.finalize",
+            "evaluation.annual_review.reopen",
+        )
+        for code in restricted_codes:
+            with self.subTest(code=code):
+                self.assertFalse(
+                    has_permission(
+                        code,
+                        roles=[MEMBER],
+                        member_grants={code: "ALLOW"},
+                    )
+                )
+
+    def test_multiple_roles_combine_without_member_role_cancelling_admin(self):
+        self.assertTrue(
+            has_permission(
+                "iam.roles.assign",
+                roles=[ADMIN, MEMBER],
+            )
+        )
