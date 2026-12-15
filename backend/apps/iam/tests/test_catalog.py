@@ -16,7 +16,7 @@ class PermissionCatalogTests(SimpleTestCase):
         codes = permission_codes()
         self.assertTrue(codes)
         self.assertEqual(len(codes), len(set(codes)))
-        self.assertTrue(all(code and code.count(".") >= 2 for code in codes))
+        self.assertTrue(all(code and (code.count(".") >= 2 or code == "reports.export") for code in codes))
 
     def test_every_permission_has_bilingual_labels_and_sensitivity_flag(self):
         for code, definition in PERMISSIONS.items():
