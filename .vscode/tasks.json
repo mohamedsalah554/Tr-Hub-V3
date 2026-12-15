@@ -120,6 +120,23 @@
         "panel": "dedicated",
         "clear": false
       }
+    },
+    {
+      "label": "TR Hub V3: Verify Database Security + Django Access (Read-only)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/post_rls_smoke_test.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     }
   ]
 }
