@@ -1,6 +1,6 @@
 # IAM — Permission Matrix v1.0 (Review Draft)
 
-Status: **Review draft — not yet approved. No migrations, permission seeds, or schema changes are authorized by this document.**
+Status: **Approved v1.0 — approved by the project owner. This approval authorizes implementation planning and tests, but not database migrations or Supabase schema changes.**
 
 ## 1. Purpose and scope
 
@@ -138,3 +138,10 @@ The final permission catalog will enumerate exact actions per module after this 
 5. Confirm that annual review finalization and reopening remain privileged ADMIN-only actions.
 
 **Implementation gate:** After approval, the exact permission catalog and tests may be implemented. No database migration or Supabase schema operation is permitted until the complete database design and permission catalog are approved.
+
+
+## 11. Approval record
+
+The project owner approved this permission matrix as v1.0. The role baselines, sensitive permission restrictions, record-scope rules, member-specific grants, and audit requirements in this document are the approved baseline for IAM implementation.
+
+The exact permission catalog, endpoint-level enforcement, and automated tests must be completed before any database migration or Supabase schema operation. Any change to this approved policy must be documented as a reviewed revision.
