@@ -23,20 +23,17 @@ class IamModelTests(TestCase):
             username="iam.admin",
             password="Strong-test-password-123",
         )
-        self.position = OrganizationalPosition.objects.create(
+        self.position, _ = OrganizationalPosition.objects.get_or_create(
             code="MEMBER",
-            name_ar="عضو",
-            name_en="Member",
-            sort_order=5,
+            defaults={"name_ar": "عضو", "name_en": "Member", "sort_order": 5},
         )
         self.membership = CommitteeMembership.objects.create(
             user=self.user,
             position=self.position,
         )
-        self.role = Role.objects.create(
+        self.role, _ = Role.objects.get_or_create(
             code="MEMBER",
-            name_ar="عضو",
-            name_en="Member",
+            defaults={"name_ar": "عضو", "name_en": "Member"},
         )
         self.permission = Permission.objects.create(
             code="planning.projects.view",
