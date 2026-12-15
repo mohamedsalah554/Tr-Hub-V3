@@ -58,6 +58,7 @@ class SessionAuthenticationTests(TestCase):
             content_type="application/json",
             **headers,
         )
+        headers = self.csrf_headers()
         response = self.client.post("/api/accounts/logout/", **headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get("/api/accounts/me/").status_code, 403)
