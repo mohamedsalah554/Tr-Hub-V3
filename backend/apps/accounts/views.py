@@ -13,11 +13,11 @@ def csrf_token(request):
     return JsonResponse({"csrfToken": get_token(request)})
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    @method_decorator(csrf_protect)
     def post(self, request):
         username = str(request.data.get("username", "")).strip()
         password = request.data.get("password", "")
@@ -41,10 +41,10 @@ class LoginView(APIView):
         }
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @method_decorator(csrf_protect)
     def post(self, request):
         logout(request)
         return Response({"detail": "Logged out."})
