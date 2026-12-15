@@ -45,3 +45,45 @@ class UserIdentityTests(TestCase):
                     password="another-strong-password",
                     is_platform_super_admin=True,
                 )
+
+
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+
+class BootstrapSuperAdminCommandTests(TestCase):
+    @patch("apps.accounts.management.commands.bootstrap_super_admin.getpass")
+    @patch("builtins.input", return_value="owner.account")
+    def test_prompts_for_username_and_creates_active_platform_admin(
+        self, mocked_input, mocked_getpass
+    ):
+        mocked_getpass.side_effect = ["A-strong-test-password-2026!", "A-strong-test-password-2026!"]
+        output = StringIO()
+
+        call_command("bootstrap_super_admin", stdout=output)
+
+        user = User.objects.get(username="owner.account")
+        self.assertTrue(user.is_platform_super_admin)
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        mocked_input.assert_called_once_with("Username: ")
+        self.assertIn("created successfully", output.getvalue())
+
+    @patch("builtins.input", return_value="   ")
+    def test_rejects_empty_username(self, mocked_input):
+        with self.assertRaises(CommandError):
+            call_command("bootstrap_super_admin")
+
+    @patch("builtins.input", return_value="another.owner")
+    def test_refuses_second_platform_super_admin(self, mocked_input):
+        User.objects.create_user(
+            username="first.owner",
+            password="A-strong-test-password-2026!",
+            is_platform_super_admin=True,
+        )
+        with self.assertRaises(CommandError):
+            call_command("bootstrap_super_admin")
