@@ -8,7 +8,7 @@ const copy = {
     eyebrow: 'TR HUB · الإصدار الثالث', title: 'مرحباً بعودتك', subtitle: 'سجّل الدخول إلى مساحة عمل لجنة التدريب والتطوير.',
     username: 'اسم المستخدم', password: 'كلمة المرور', submit: 'تسجيل الدخول', submitting: 'جارٍ تسجيل الدخول...',
     required: 'من فضلك أدخل اسم المستخدم وكلمة المرور.', invalid: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
-    failed: 'تعذر الاتصال بالخدمة. حاول مرة أخرى.', welcome: 'إدارة لجنة التدريب والتطوير',
+    failed: 'تعذر الاتصال بالخدمة. تأكد من تشغيل الخدمتين ثم حاول مرة أخرى.', csrfFailed: 'تعذر تهيئة اتصال تسجيل الدخول الآمن. أعد تحميل الصفحة وحاول مرة أخرى.', loginFailed: 'تعذر إكمال طلب تسجيل الدخول. تحقق من اتصال الخدمة وحاول مرة أخرى.', welcome: 'إدارة لجنة التدريب والتطوير',
     description: 'مساحة عمل موحدة لتنظيم الأعضاء والخطط والبرامج التدريبية وقياس الأداء.',
     signout: 'تسجيل الخروج', language: 'English', tagline: 'لجنة التدريب والتطوير · القليوبية',
     secure: 'دخول آمن لأعضاء اللجنة والمسؤولين المعتمدين فقط.',
@@ -17,7 +17,7 @@ const copy = {
     eyebrow: 'TR HUB · VERSION 3', title: 'Welcome back', subtitle: 'Sign in to the Training & Development workspace.',
     username: 'Username', password: 'Password', submit: 'Sign in', submitting: 'Signing in...',
     required: 'Enter your username and password.', invalid: 'Invalid username or password.',
-    failed: 'Could not reach the service. Please try again.', welcome: 'Training & Development Committee',
+    failed: 'Could not reach the service. Check that both services are running and try again.', csrfFailed: 'Could not initialize secure sign-in. Reload the page and try again.', loginFailed: 'Could not complete the sign-in request. Check the service connection and try again.', welcome: 'Training & Development Committee',
     description: 'A unified workspace for members, plans, training programs, and performance.',
     signout: 'Sign out', language: 'العربية', tagline: 'Training & Development Committee · Qalyubia',
     secure: 'Secure access for authorized committee members only.',
@@ -61,8 +61,10 @@ export default function App() {
     setError('')
     if (!username.trim() || !password) { setError(t.required); return }
     setSubmitting(true)
+    let stage: 'csrf' | 'login' = 'csrf'
     try {
       const csrfToken = await getCsrfToken()
+      stage = 'login'
       const response = await fetch('/api/accounts/login/', {
         method: 'POST',
         credentials: 'include',
@@ -74,7 +76,8 @@ export default function App() {
       setUser(data.user as User)
       setPassword('')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.failed)
+      console.error('TR Hub sign-in failed:', { stage, cause })
+      setError(stage === 'csrf' ? t.csrfFailed : t.loginFailed)
     } finally {
       setSubmitting(false)
     }
