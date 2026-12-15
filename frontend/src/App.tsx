@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useState } from 'react'
 
 type Language = 'ar' | 'en'
 type User = { id: number; username: string; display_name: string; is_platform_super_admin: boolean }
-type SystemStatus = { version: string; timezone: string }
 
 const copy = {
   ar: {
@@ -40,6 +39,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const t = copy[language]
 
   useEffect(() => {
@@ -81,14 +81,20 @@ export default function App() {
   }
 
   const handleLogout = async () => {
+    setError('')
+    setSigningOut(true)
     try {
       const csrfToken = await getCsrfToken()
-      await fetch('/api/accounts/logout/', {
+      const response = await fetch('/api/accounts/logout/', {
         method: 'POST', credentials: 'include', headers: { 'X-CSRFToken': csrfToken },
       })
-    } finally {
+      if (!response.ok) throw new Error(t.failed)
       setUser(null)
       setPassword('')
+    } catch {
+      setError(t.failed)
+    } finally {
+      setSigningOut(false)
     }
   }
 
@@ -124,7 +130,8 @@ export default function App() {
         </section>
       ) : (
         <section className="dashboard-view">
-          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.welcome}</h1><p>{t.description}</p></div><button className="language-button" onClick={() => void handleLogout()}>{t.signout}</button></div>
+          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.welcome}</h1><p>{t.description}</p></div><button className="language-button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div>
+          {error && <p className="login-error" role="alert">{error}</p>}
           <div className="signed-in-card"><span className="signed-avatar">{user.username.slice(0, 1).toUpperCase()}</span><div><strong>{user.display_name}</strong><small>{user.is_platform_super_admin ? 'Platform Super Admin' : 'Authenticated user'}</small></div><span className="signed-status">SESSION ACTIVE</span></div>
           <div className="coming-soon"><span>✦</span><h2>{language === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'You are signed in'}</h2><p>{language === 'ar' ? 'سيتم استكمال وحدات لوحة التحكم وربطها بصلاحيات الحساب في المراحل التالية.' : 'The dashboard modules and account permissions will be connected in the next stages.'}</p></div>
         </section>
