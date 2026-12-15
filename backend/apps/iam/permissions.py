@@ -229,9 +229,6 @@ def has_permission(
     if permission_code == "reports.export":
         return ADMIN in role_set and explicitly_approved_report_export and effect != "DENY"
 
-    if permission_code in ADMIN_ONLY_RESTRICTED and MEMBER in role_set:
-        return False
-
     if effect == "ALLOW":
         # Individual grants are exceptions for ordinary operational permissions.
         # Privileged account/security capabilities are never member-escalatable.
