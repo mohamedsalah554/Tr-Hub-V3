@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "TR Hub V3: Safe Environment Check",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "set -u; echo '=== TR Hub V3 | Safe Environment Check ==='; echo; echo '[1/5] Checking Python'; python --version || exit 1; echo; echo '[2/5] Installing backend requirements'; python -m pip install -r backend/requirements.txt || exit 1; echo; echo '[3/5] Checking Django configuration'; cd backend; python manage.py check || exit 1; echo; echo '[4/5] Checking migration drift'; python manage.py makemigrations --check --dry-run || exit 1; echo; echo '[5/5] Checking database configuration'; if [ -n \"\u0024{DATABASE_URL:-}\" ]; then echo 'DATABASE_URL is configured (value hidden).'; python manage.py shell -c \"from django.db import connection; connection.ensure_connection(); print('Database connection: OK'); print('PostgreSQL server version:', connection.pg_version)\" || exit 1; else echo 'DATABASE_URL is missing; live Supabase connection check skipped.'; fi; echo; echo '=== SAFE CHECK COMPLETED ==='"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "runOptions": {
+        "reevaluateOnRerun": true
+      }
+    }
+  ]
+}
