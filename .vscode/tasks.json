@@ -137,6 +137,23 @@
         "panel": "dedicated",
         "clear": false
       }
+    },
+    {
+      "label": "TR Hub V3: Create Platform Super Admin (Interactive)",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/bootstrap_platform_super_admin.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     }
   ]
 }
