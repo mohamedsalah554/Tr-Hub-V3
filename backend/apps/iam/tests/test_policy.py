@@ -55,7 +55,7 @@ class PermissionResolverTests(SimpleTestCase):
     def test_member_has_no_module_wide_permissions_by_default(self):
         permissions = self.resolve(roles=("MEMBER",))
         self.assertIn("members.profile.view_own", permissions)
-        self.assertIn("surveys.responses.submit", permissions) is False
+        self.assertNotIn("surveys.responses.submit", permissions)
         self.assertNotIn("members.records.view", permissions)
         self.assertNotIn("planning.projects.view", permissions)
 
