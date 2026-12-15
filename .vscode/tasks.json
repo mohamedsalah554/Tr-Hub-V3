@@ -69,6 +69,23 @@
         "panel": "dedicated",
         "clear": false
       }
+    },
+    {
+      "label": "TR Hub V3: Verify Account Migrations",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        ".vscode/verify_account_migrations.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": false
+      }
     }
   ]
 }
