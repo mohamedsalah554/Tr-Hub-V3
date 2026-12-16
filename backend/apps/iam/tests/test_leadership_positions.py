@@ -117,6 +117,48 @@ class LeadershipPositionUniquenessTests(TestCase):
         self.assertIsNone(former.leadership_position_slot_id)
         self.assertEqual(current_holder.leadership_position_slot_id, self.chair.pk)
 
+    def test_reactivated_membership_can_be_updated_without_reclaiming_occupied_seat(self):
+        former_user = self.create_user("former-chair-followup")
+        former = CommitteeMembership.objects.create(user=former_user, position=self.chair)
+        former.status = CommitteeMembership.Status.INACTIVE
+        former.save()
+
+        current_holder = CommitteeMembership.objects.create(
+            user=self.create_user("current-chair-followup"), position=self.chair
+        )
+
+        former.status = CommitteeMembership.Status.ACTIVE
+        former.save()
+        former.refresh_from_db()
+        self.assertIsNone(former.leadership_position_slot_id)
+
+        # A normal subsequent model save must not try to steal the occupied seat.
+        former.ended_at = None
+        former.save()
+        former.refresh_from_db()
+        current_holder.refresh_from_db()
+        self.assertIsNone(former.leadership_position_slot_id)
+        self.assertEqual(current_holder.leadership_position_slot_id, self.chair.pk)
+
+    def test_reactivation_cannot_move_membership_into_an_occupied_leadership_seat(self):
+        waiting_user = self.create_user("waiting-member-to-chair")
+        waiting = CommitteeMembership.objects.create(user=waiting_user, position=self.member)
+        waiting.status = CommitteeMembership.Status.INACTIVE
+        waiting.save()
+
+        current_holder = CommitteeMembership.objects.create(
+            user=self.create_user("occupied-chair-position"), position=self.chair
+        )
+
+        waiting.position = self.chair
+        waiting.status = CommitteeMembership.Status.ACTIVE
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                waiting.save()
+
+        current_holder.refresh_from_db()
+        self.assertEqual(current_holder.leadership_position_slot_id, self.chair.pk)
+
     def test_queryset_membership_status_update_releases_the_seat(self):
         former = CommitteeMembership.objects.create(
             user=self.create_user("bulk-former-chair"), position=self.chair
