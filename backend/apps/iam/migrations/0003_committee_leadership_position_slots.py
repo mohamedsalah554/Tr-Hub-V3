@@ -60,14 +60,29 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
                WHERE id = NEW.position_id
                  AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
            )
-           AND NOT EXISTS (
-               SELECT 1
-                 FROM iam_committeemembership AS other_membership
-                WHERE other_membership.leadership_position_slot_id = NEW.position_id
-                  AND other_membership.user_id <> NEW.user_id
-           )
         THEN
-            NEW.leadership_position_slot_id := NEW.position_id;
+            IF EXISTS (
+                SELECT 1
+                  FROM iam_committeemembership AS other_membership
+                 WHERE other_membership.leadership_position_slot_id = NEW.position_id
+                   AND other_membership.user_id <> NEW.user_id
+            ) THEN
+                -- A previously inactive membership may be reactivated while
+                -- another account holds the seat; it stays active but does
+                -- not take that seat. New assignments and position changes
+                -- must still fail when the seat is already occupied.
+                IF TG_OP = 'UPDATE'
+                   AND OLD.status <> 'ACTIVE'
+                   AND NEW.status = 'ACTIVE'
+                THEN
+                    NEW.leadership_position_slot_id := NULL;
+                ELSE
+                    RAISE EXCEPTION 'Leadership position % already has an active holder', NEW.position_id
+                        USING ERRCODE = '23505';
+                END IF;
+            ELSE
+                NEW.leadership_position_slot_id := NEW.position_id;
+            END IF;
         ELSE
             NEW.leadership_position_slot_id := NULL;
         END IF;
