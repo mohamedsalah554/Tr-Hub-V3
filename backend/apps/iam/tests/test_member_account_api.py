@@ -1,0 +1,253 @@
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
+
+
+class MemberAccountManagementAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="committee.admin",
+            password="Strong-admin-password-2026!",
+        )
+        self.admin_membership = self._membership(
+            self.admin, "CHAIR", "ADMIN"
+        )
+        self.deputy = User.objects.create_user(
+            username="committee.deputy",
+            password="Strong-deputy-password-2026!",
+        )
+        self._membership(self.deputy, "DEPUTY_CHAIR", "DEPUTY_ADMIN")
+        self.member = User.objects.create_user(
+            username="committee.member",
+            password="Strong-member-password-2026!",
+        )
+        self._membership(self.member, "MEMBER", "MEMBER")
+
+    def _membership(self, user, position_code, role_code):
+        position, _ = OrganizationalPosition.objects.get_or_create(
+            code=position_code,
+            defaults={
+                "name_ar": position_code,
+                "name_en": position_code.replace("_", " ").title(),
+                "sort_order": 1,
+                "is_active": True,
+            },
+        )
+        role, _ = Role.objects.get_or_create(
+            code=role_code,
+            defaults={
+                "name_ar": role_code,
+                "name_en": role_code,
+                "is_system": True,
+                "is_active": True,
+            },
+        )
+        membership = CommitteeMembership.objects.create(
+            user=user,
+            position=position,
+            status=CommitteeMembership.Status.ACTIVE,
+        )
+        MembershipRole.objects.create(
+            membership=membership,
+            role=role,
+            assigned_by=self.admin if hasattr(self, "admin") else None,
+        )
+        return membership
+
+    def _as(self, user):
+        self.client.force_authenticate(user=user)
+
+    def test_anonymous_cannot_list_committee_accounts(self):
+        response = self.client.get("/api/iam/accounts/")
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_platform_super_admin_is_not_implicitly_a_committee_admin(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
+        response = self.client.get("/api/iam/accounts/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_member_cannot_list_committee_accounts(self):
+        self._as(self.member)
+        response = self.client.get("/api/iam/accounts/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_deputy_can_view_accounts_but_cannot_create_them(self):
+        self._as(self.deputy)
+        listing = self.client.get("/api/iam/accounts/")
+        self.assertEqual(listing.status_code, 200)
+        creation = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.person", "position_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(creation.status_code, 403)
+
+    def test_admin_can_list_accounts_without_exposing_credentials(self):
+        self._as(self.admin)
+        response = self.client.get("/api/iam/accounts/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["results"]), 3)
+        serialized = str(response.json())
+        self.assertNotIn("password", serialized)
+        self.assertNotIn("session_version", serialized)
+
+    def test_admin_creates_account_membership_and_position_mapped_role_atomically(self):
+        self._as(self.admin)
+        response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.member", "position_code": "DEPUTY_CHAIR"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()
+        self.assertTrue(payload["temporary_password"])
+        self.assertEqual(payload["member"]["username"], "new.member")
+        self.assertEqual(payload["member"]["position"]["code"], "DEPUTY_CHAIR")
+        self.assertEqual(payload["member"]["roles"], ["DEPUTY_ADMIN"])
+        self.assertTrue(payload["member"]["account_is_active"])
+        self.assertTrue(payload["member"]["membership_status"] == "ACTIVE")
+        self.assertEqual(response["Cache-Control"], "no-store, private")
+
+        created = User.objects.get(username="new.member")
+        self.assertTrue(created.must_change_password)
+        self.assertTrue(created.check_password(payload["temporary_password"]))
+        self.assertFalse(created.is_platform_super_admin)
+        self.assertFalse(created.is_staff)
+        self.assertFalse(created.is_superuser)
+
+        listed = self.client.get("/api/iam/accounts/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertNotIn("temporary_password", str(listed.json()))
+
+    def test_client_cannot_choose_arbitrary_system_role_or_super_admin_flag(self):
+        self._as(self.admin)
+        response = self.client.post(
+            "/api/iam/accounts/",
+            {
+                "username": "role.escalation",
+                "position_code": "MEMBER",
+                "role_code": "ADMIN",
+                "is_platform_super_admin": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(username="role.escalation").exists())
+
+    def test_duplicate_username_is_rejected(self):
+        self._as(self.admin)
+        response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": self.member.username, "position_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+
+    def test_unknown_position_is_rejected(self):
+        self._as(self.admin)
+        response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "bad.position", "position_code": "PLATFORM_ADMIN"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(username="bad.position").exists())
+
+    def test_admin_can_reset_member_password_once_and_force_change(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_version = target.session_version
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/reset-password/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["temporary_password"])
+        self.assertTrue(payload["must_change_password"])
+        self.assertEqual(response["Cache-Control"], "no-store, private")
+        target.refresh_from_db()
+        self.assertTrue(target.must_change_password)
+        self.assertTrue(target.check_password(payload["temporary_password"]))
+        self.assertEqual(target.session_version, old_version + 1)
+
+    def test_member_cannot_reset_another_members_password(self):
+        self._as(self.member)
+        target = User.objects.get(username=self.deputy.username)
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/reset-password/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_last_active_admin_cannot_be_deactivated(self):
+        self._as(self.admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)  # Self-service lockout is blocked.
+
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk + 1000}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 404)
+
+        # A different administrator cannot deactivate the sole remaining ADMIN.
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
+        self._as(second_admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 409)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_deactivation_and_reactivation_update_membership_and_revoke_sessions(self):
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
+        self._as(second_admin)
+
+        target = User.objects.get(username=self.member.username)
+        old_version = target.session_version
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        target.refresh_from_db()
+        membership = target.committee_membership
+        self.assertFalse(target.is_active)
+        self.assertEqual(membership.status, CommitteeMembership.Status.INACTIVE)
+        self.assertEqual(target.session_version, old_version + 1)
+
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/activate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        target.refresh_from_db()
+        membership.refresh_from_db()
+        self.assertTrue(target.is_active)
+        self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
+        self.assertIsNone(membership.ended_at)
+        self.assertEqual(target.session_version, old_version + 2)
+
+    def test_only_admin_can_view_assignable_positions(self):
+        self._as(self.deputy)
+        response = self.client.get("/api/iam/positions/")
+        self.assertEqual(response.status_code, 403)
+        self._as(self.admin)
+        response = self.client.get("/api/iam/positions/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("CHAIR", [item["code"] for item in response.json()["results"]])
