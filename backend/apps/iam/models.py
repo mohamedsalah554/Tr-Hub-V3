@@ -34,6 +34,7 @@ class CommitteeMembership(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="committee_membership")
     position = models.ForeignKey(OrganizationalPosition, on_delete=models.PROTECT, related_name="memberships")
     # A nullable unique slot enforces one active holder per leadership position.
+    # The slot is occupied only while both account and membership are active.
     # MEMBER memberships keep this field NULL, so any number of members is allowed.
     leadership_position_slot = models.OneToOneField(
         OrganizationalPosition,
@@ -60,7 +61,12 @@ class CommitteeMembership(models.Model):
         position_code = None
         if self.position_id:
             position_code = OrganizationalPosition.objects.only("code").get(pk=self.position_id).code
-        if self.status == self.Status.ACTIVE and position_code in LEADERSHIP_POSITION_CODES:
+        account_is_active = self.user.is_active if self.user_id else False
+        if (
+            self.status == self.Status.ACTIVE
+            and account_is_active
+            and position_code in LEADERSHIP_POSITION_CODES
+        ):
             self.leadership_position_slot_id = self.position_id
         else:
             self.leadership_position_slot_id = None
