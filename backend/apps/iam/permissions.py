@@ -75,6 +75,9 @@ def has_permission(
     grants = [
         {"code": code, "effect": effect}
         for code, effect in (member_grants or {}).items()
+        if code != "reports.export"
+        or effect != "ALLOW"
+        or explicitly_approved_report_export
     ]
     if explicitly_approved_report_export:
         grants.append({"code": "reports.export", "effect": "ALLOW"})
