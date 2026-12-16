@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from django.test import SimpleTestCase
 
 from apps.iam.policy import (
+    MEMBER_NON_GRANTABLE,
     ROLE_BASELINES,
     has_permission,
     resolve_permissions,
@@ -45,6 +46,8 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertIn("planning.projects.manage", permissions)
         self.assertIn("training.programs.manage", permissions)
         self.assertIn("auditlog.operational_events.view", permissions)
+        self.assertIn("iam.roles.view", permissions)
+        self.assertIn("iam.permissions.view", permissions)
         self.assertNotIn("iam.roles.assign", permissions)
         self.assertNotIn("iam.permissions.grant", permissions)
         self.assertNotIn("foundation.security.manage", permissions)
@@ -52,10 +55,29 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
 
-    def test_member_has_no_module_wide_permissions_by_default(self):
+    def test_deputy_baseline_does_not_auto_inherit_catalog_additions(self):
+        permissions = ROLE_BASELINES["DEPUTY_ADMIN"]
+        self.assertNotIn("members.records.archive", permissions)
+        self.assertNotIn("trainers.records.archive", permissions)
+        self.assertNotIn("surveys.responses.export", permissions)
+        self.assertNotIn("foundation.references.manage", permissions)
+        self.assertIn("iam.roles.view", permissions)
+        self.assertIn("iam.permissions.view", permissions)
+
+    def test_member_gets_approved_self_service_and_survey_baseline(self):
         permissions = self.resolve(roles=("MEMBER",))
-        self.assertIn("members.profile.view_own", permissions)
-        self.assertNotIn("surveys.responses.submit", permissions)
+        expected = {
+            "iam.access.view_own",
+            "iam.passwords.change_own",
+            "members.profile.view_own",
+            "members.profile.update_own",
+            "surveys.forms.view",
+            "surveys.responses.submit",
+            "surveys.responses.view_own",
+            "evaluation.assignments.view",
+            "evaluation.responses.submit_assigned",
+        }
+        self.assertTrue(expected.issubset(permissions))
         self.assertNotIn("members.records.view", permissions)
         self.assertNotIn("planning.projects.view", permissions)
 
@@ -95,6 +117,34 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("planning.projects.view", permissions)
         self.assertNotIn("training.programs.view", permissions)
 
+    def test_member_grant_restrictions_match_approved_compatibility_set(self):
+        from apps.iam.permissions import ADMIN_ONLY_RESTRICTED
+
+        self.assertEqual(MEMBER_NON_GRANTABLE, ADMIN_ONLY_RESTRICTED)
+
+    def test_member_can_receive_explicitly_assignable_permissions(self):
+        for code in (
+            "iam.roles.view",
+            "iam.permissions.view",
+            "surveys.responses.export",
+            "planning.projects.view",
+        ):
+            with self.subTest(code=code):
+                permissions = self.resolve(
+                    roles=("MEMBER",),
+                    grants=[{"code": code, "effect": "ALLOW"}],
+                )
+                self.assertIn(code, permissions)
+
+    def test_deputy_receives_explicit_membership_grant_for_operational_permission(self):
+        permissions = self.resolve(
+            roles=("DEPUTY_ADMIN",),
+            grants=[{"code": "members.records.archive", "effect": "ALLOW"}],
+        )
+        self.assertIn("members.records.archive", permissions)
+        self.assertNotIn("iam.roles.assign", permissions)
+        self.assertNotIn("reports.export", permissions)
+
     def test_member_cannot_grant_privileged_or_report_export_permissions(self):
         for code in ("iam.roles.assign", "iam.permissions.grant", "reports.export"):
             with self.subTest(code=code), self.assertRaises(ValueError):
@@ -127,6 +177,15 @@ class PermissionResolverTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             self.resolve(roles=("SUPER_ADMIN",))
 
+    def test_hard_denied_reserved_permission_returns_false(self):
+        self.assertFalse(
+            has_permission(
+                "auditlog.records.delete",
+                permissions=frozenset(),
+                scope_allowed=True,
+            )
+        )
+
     def test_object_scope_is_required_in_addition_to_permission(self):
         permissions = frozenset({"members.records.view"})
         self.assertTrue(
@@ -137,5 +196,134 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertFalse(
             has_permission(
                 "members.records.view", permissions=permissions, scope_allowed=False
+            )
+        )
+
+
+class PermissionEngineParityTests(SimpleTestCase):
+    def resolve(self, **overrides):
+        args = {
+            "is_authenticated": True,
+            "is_active": True,
+            "membership_status": "ACTIVE",
+            "roles": (),
+            "grants": (),
+        }
+        args.update(overrides)
+        return resolve_permissions(**args)
+
+    def test_legacy_facade_matches_canonical_action_decisions(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+        from apps.iam.policy import has_permission as canonical_has_permission
+        from apps.iam.catalog import permission_codes
+
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            effective = self.resolve(roles=(role,))
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
+                    self.assertEqual(
+                        legacy_has_permission(code, roles=(role,)),
+                        canonical_has_permission(
+                            code,
+                            permissions=effective,
+                            scope_allowed=True,
+                        ),
+                    )
+
+    def test_membership_allow_grant_parity_covers_every_role_and_permission(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+        from apps.iam.policy import has_permission as canonical_has_permission
+        from apps.iam.catalog import permission_codes
+
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
+                    explicit_report = role == "ADMIN" and code == "reports.export"
+                    legacy = legacy_has_permission(
+                        code,
+                        roles=(role,),
+                        member_grants={code: "ALLOW"},
+                        explicitly_approved_report_export=explicit_report,
+                    )
+                    try:
+                        effective = self.resolve(
+                            roles=(role,),
+                            grants=[{"code": code, "effect": "ALLOW"}],
+                        )
+                        canonical = canonical_has_permission(
+                            code, permissions=effective, scope_allowed=True
+                        )
+                    except ValueError:
+                        canonical = False
+                    self.assertEqual(legacy, canonical)
+
+    def test_membership_deny_grant_parity_covers_every_role_and_permission(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+        from apps.iam.policy import has_permission as canonical_has_permission
+        from apps.iam.catalog import permission_codes
+
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
+                    effective = self.resolve(
+                        roles=(role,),
+                        grants=[{"code": code, "effect": "DENY"}],
+                    )
+                    self.assertEqual(
+                        legacy_has_permission(
+                            code, roles=(role,), member_grants={code: "DENY"}
+                        ),
+                        canonical_has_permission(
+                            code, permissions=effective, scope_allowed=True
+                        ),
+                    )
+
+    def test_report_export_member_grant_alone_is_not_approval(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        self.assertFalse(
+            legacy_has_permission(
+                "reports.export",
+                roles=("ADMIN",),
+                member_grants={"reports.export": "ALLOW"},
+                explicitly_approved_report_export=False,
+            )
+        )
+
+    def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        self.assertFalse(
+            legacy_has_permission(
+                "foundation.settings.manage",
+                roles=("ADMIN",),
+                is_platform_super_admin=True,
+            )
+        )
+
+    def test_explicit_report_export_requires_admin_approval_in_both_apis(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        canonical = self.resolve(
+            roles=("ADMIN",),
+            grants=[{"code": "reports.export", "effect": "ALLOW"}],
+        )
+        self.assertIn("reports.export", canonical)
+        self.assertTrue(
+            legacy_has_permission(
+                "reports.export",
+                roles=("ADMIN",),
+                explicitly_approved_report_export=True,
+            )
+        )
+
+    def test_legacy_facade_and_canonical_engine_honor_explicit_deny(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        self.assertFalse(
+            legacy_has_permission(
+                "planning.projects.manage",
+                roles=("ADMIN",),
+                member_grants={"planning.projects.manage": "DENY"},
             )
         )
