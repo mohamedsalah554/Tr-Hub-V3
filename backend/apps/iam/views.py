@@ -316,6 +316,9 @@ class MemberAccountActionView(APIView):
             locked_user.is_active = True
             locked_user.session_version += 1
             locked_user.save(update_fields=["is_active", "session_version"])
+            # Refresh the related account object used by CommitteeMembership.save().
+            # This keeps derived leadership-seat occupancy in sync on reactivation.
+            locked_membership.user = locked_user
             locked_membership.status = CommitteeMembership.Status.ACTIVE
             locked_membership.ended_at = None
             locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
