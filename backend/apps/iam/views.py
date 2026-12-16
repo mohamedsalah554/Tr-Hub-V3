@@ -164,7 +164,7 @@ class MemberAccountsView(APIView):
                 position = OrganizationalPosition.objects.select_for_update().get(
                     code=position_code, is_active=True
                 )
-                if CommitteeMembership.objects.filter(
+                if position_code != "MEMBER" and CommitteeMembership.objects.filter(
                     position=position,
                     status=CommitteeMembership.Status.ACTIVE,
                     user__is_active=True,
