@@ -1,6 +1,6 @@
-# IAM — Physical Database Design v1.0 (Review Draft)
+# IAM — Physical Database Design v1.0
 
-Status: **Approved v1.0 — approved by the project owner.** This document proposes PostgreSQL structures only. It has not been applied to Supabase, and no Django migration has been created.
+Status: **Approved v1.0 — project owner approved.** The initial Django/IAM migrations described by the current implementation have been applied to the connected Supabase PostgreSQL database. This document is the design reference; it is not authorization for any additional production migration or schema mutation. See the [Master Project Baseline](TR-HUB-V3-MASTER-BASELINE-v1.0.md) for the verified applied-migration snapshot.
 
 ## 1. Physical design decisions
 
@@ -21,14 +21,14 @@ Retain Django's standard AbstractUser columns and existing fields:
 - `id` (bigint primary key)
 - `username` (unique, required)
 - `password` (Django password hash)
-- `email` (nullable/blank; never required for login)
+- No email column: the custom User model intentionally removes Django's email field.
 - `is_active`, `is_staff`, `is_superuser`
 - `is_platform_super_admin` (boolean; existing conditional unique constraint permits at most one true row)
 - standard Django timestamps/name fields as provided by AbstractUser
 
 Proposed additions:
 - `session_version` BIGINT NOT NULL DEFAULT 1 — increment to revoke all active sessions for this account.
-- `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE — set for administrator-issued temporary credentials, if that flow is approved.
+- `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE — set to TRUE for administrator-issued temporary credentials; a forced first-login password change is an approved mandatory account lifecycle requirement.
 
 Constraints/indexes:
 - Preserve unique username and the existing partial unique constraint on `is_platform_super_admin = TRUE`.
@@ -202,7 +202,7 @@ Use database foreign keys with `PROTECT`/restrictive deletion semantics for refe
 The service operation for adding a committee member must execute as one Django `transaction.atomic()` unit:
 
 1. Validate the acting administrator's server-side permission.
-2. Create the user account with a securely generated temporary password or administrator-provided password (never return/store plaintext beyond the one-time response flow).
+2. Create the user account with a securely generated temporary password. Return the plaintext to the authorized administrator once only; never persist plaintext and store only the Django password hash.
 3. Create committee membership and organizational position.
 4. Assign the initial system role.
 5. Write the corresponding audit event in the same transaction or via a transactional outbox.
@@ -241,13 +241,14 @@ Permissions must be approved as a complete matrix before seeding. `reports.expor
 
 ## 12. Approval checklist
 
-- [x] Approve extending `accounts_user` with `session_version`. `must_change_password` remains an optional implementation detail to confirm with the credential flow.
+- [x] Approve extending `accounts_user` with `session_version`.
+- [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
 - [x] Approve one membership per user for this single-committee deployment.
 - [x] Approve the five organizational position reference values.
 - [x] Approve the three committee roles and separation from platform Super Admin.
 - [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
 - [x] Approve global session revocation via `session_version`.
 - [x] Approve restrictive deletion and historical retention rules.
-- [ ] Detailed permission catalog to be approved separately before migrations.
+- [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 
-**No migration, SQL execution, Supabase schema change, or seed operation is authorized by this draft.**
+**Implementation status:** The initial IAM migrations and catalog seed are already applied in the current Supabase snapshot. This approval record does not authorize additional migrations, SQL execution, Supabase schema changes, or production seed operations.

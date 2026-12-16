@@ -6,12 +6,7 @@ checks at the API/object-permission layer.
 """
 from datetime import datetime, timezone
 
-from apps.iam.catalog import (
-    ADMIN_ONLY_RESTRICTED,
-    NEVER_GRANTABLE,
-    PERMISSIONS,
-    validate_permission_codes,
-)
+from apps.iam.catalog import NEVER_GRANTABLE, PERMISSIONS, validate_permission_codes
 
 ACTIVE_MEMBERSHIP_STATUSES = frozenset({"ACTIVE"})
 SELF_SERVICE_PERMISSIONS = frozenset({
@@ -22,14 +17,25 @@ SELF_SERVICE_PERMISSIONS = frozenset({
 })
 DEPUTY_AUDIT_PERMISSIONS = frozenset({"auditlog.operational_events.view"})
 
-MEMBER_NON_GRANTABLE = frozenset(
-    code for code in PERMISSIONS
-    if code.startswith(("iam.", "foundation.security.", "auditlog."))
-) | frozenset({
-    "reports.export",
-    "surveys.responses.export",
+# Preserve the exact approved compatibility restriction set. Do not infer
+# additional restrictions from module prefixes or sensitivity flags: those
+# would silently change the approved member-specific grant policy.
+MEMBER_NON_GRANTABLE = frozenset({
+    "iam.accounts.create",
+    "iam.accounts.update",
+    "iam.accounts.activate",
+    "iam.accounts.deactivate",
+    "iam.memberships.manage",
+    "iam.positions.assign",
+    "iam.roles.assign",
+    "iam.permissions.grant",
+    "iam.sessions.revoke_all",
+    "iam.passwords.reset",
+    "foundation.security.manage",
+    "auditlog.configuration.manage",
     "evaluation.annual_review.finalize",
     "evaluation.annual_review.reopen",
+    "reports.export",
 })
 
 
@@ -40,38 +46,78 @@ def _admin_baseline():
 
 
 def _deputy_admin_baseline():
-    # Operational access across business modules, without privileged controls.
-    codes = set(PERMISSIONS) - ADMIN_ONLY_RESTRICTED - NEVER_GRANTABLE
-    codes -= {
-        "reports.export",
-        "auditlog.records.view",
-        "auditlog.configuration.manage",
-        "iam.roles.assign",
-        "iam.permissions.grant",
-        "foundation.security.manage",
-    }
-    # Deputy IAM access is limited to accounts and membership visibility.
-    codes -= {
-        "iam.accounts.create",
-        "iam.accounts.update",
-        "iam.accounts.activate",
-        "iam.accounts.deactivate",
-        "iam.memberships.manage",
-        "iam.positions.assign",
+    # Preserve the previously approved DEPUTY_ADMIN baseline exactly.
+    # Do not infer Deputy access from the full catalog: new catalog entries
+    # must not silently become permissions for this role.
+    return frozenset({
+        "foundation.settings.view",
+        "foundation.references.view",
+        "iam.accounts.view",
+        "iam.memberships.view",
         "iam.roles.view",
         "iam.permissions.view",
-        "iam.sessions.revoke_all",
-        "iam.passwords.reset",
-    }
-    codes.add("auditlog.operational_events.view")
-    return frozenset(codes)
+        "iam.access.view_own",
+        "iam.passwords.change_own",
+        "members.records.view",
+        "members.records.create",
+        "members.records.update",
+        "members.profile.view_own",
+        "members.profile.update_own",
+        "planning.annual_plans.view",
+        "planning.annual_plans.manage",
+        "planning.period_plans.view",
+        "planning.period_plans.manage",
+        "planning.projects.view",
+        "planning.projects.manage",
+        "planning.tasks.view_assigned",
+        "planning.tasks.manage_assigned",
+        "training.programs.view",
+        "training.programs.manage",
+        "training.registrations.view",
+        "training.registrations.manage",
+        "training.attendance.view",
+        "training.attendance.manage",
+        "training.certificates.view",
+        "training.certificates.manage",
+        "surveys.forms.view",
+        "surveys.forms.manage",
+        "surveys.responses.submit",
+        "surveys.responses.view_own",
+        "surveys.responses.view",
+        "trainers.records.view",
+        "trainers.records.create",
+        "trainers.records.update",
+        "trainers.assignments.manage",
+        "trainers.evaluations.view",
+        "trainers.evaluations.manage",
+        "evaluation.forms.view",
+        "evaluation.forms.manage",
+        "evaluation.assignments.view",
+        "evaluation.assignments.manage",
+        "evaluation.responses.submit_assigned",
+        "evaluation.responses.view_assigned",
+        "evaluation.annual_review.view",
+        "auditlog.operational_events.view",
+    })
 
 
 ROLE_BASELINES = {
     "ADMIN": _admin_baseline(),
     "DEPUTY_ADMIN": _deputy_admin_baseline(),
-    # MEMBER receives no module-wide baseline.
-    "MEMBER": frozenset(),
+    # Approved MEMBER baseline: self-service, intended survey participation,
+    # and assigned evaluation-task participation. Record/audience scope is
+    # still mandatory at the API/object-permission layer.
+    "MEMBER": frozenset({
+        "iam.access.view_own",
+        "iam.passwords.change_own",
+        "members.profile.view_own",
+        "members.profile.update_own",
+        "surveys.forms.view",
+        "surveys.responses.submit",
+        "surveys.responses.view_own",
+        "evaluation.assignments.view",
+        "evaluation.responses.submit_assigned",
+    }),
 }
 
 
@@ -86,10 +132,11 @@ def resolve_permissions(
 ):
     """Return effective permission codes for one account.
 
-    grants items are mappings with: code, effect ('ALLOW'/'DENY'), optional
-    expires_at and revoked_at. Only MEMBER grants are accepted as ordinary
-    exceptions; ADMIN may receive the separately restricted reports.export
-    grant. Super Admin is deliberately not a committee role or bypass.
+    grants items are membership-level mappings with: code, effect
+    ('ALLOW'/'DENY'), optional expires_at and revoked_at. Explicit grants may
+    add non-restricted permissions to any committee membership; reports.export
+    remains ADMIN-only and requires an explicit grant. Super Admin is
+    deliberately not a committee role or bypass.
     """
     if not is_authenticated or not is_active:
         return frozenset()
@@ -113,8 +160,12 @@ def resolve_permissions(
         validate_permission_codes([code])
         if code in NEVER_GRANTABLE:
             raise ValueError(f"Permission can never be granted: {code}")
-        if "MEMBER" in set(roles) and code in MEMBER_NON_GRANTABLE and grant.get("effect") == "ALLOW":
-            raise ValueError(f"Permission cannot be granted to MEMBER: {code}")
+        if (
+            code in MEMBER_NON_GRANTABLE
+            and grant.get("effect") == "ALLOW"
+            and not (code == "reports.export" and "ADMIN" in set(roles))
+        ):
+            raise ValueError(f"Permission cannot be granted by this membership: {code}")
         effect = grant.get("effect")
         if effect not in {"ALLOW", "DENY"}:
             raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
@@ -125,14 +176,12 @@ def resolve_permissions(
             continue
         validated_grants.append((code, effect))
 
-    # Direct member grants are the approved exception mechanism.
-    # ADMIN has one explicit exception: per-account reports.export.
+    # Individual grants are attached to a membership, so they may add
+    # explicitly assigned operational permissions regardless of its role.
+    # Privileged actions remain restricted; reports.export is ADMIN-only.
     for code, effect in validated_grants:
-        if effect == "ALLOW":
-            if "MEMBER" in role_set:
-                if code not in MEMBER_NON_GRANTABLE:
-                    effective.add(code)
-            elif "ADMIN" in role_set and code == "reports.export":
+        if effect == "ALLOW" and code not in MEMBER_NON_GRANTABLE:
+            if code != "reports.export" or "ADMIN" in role_set:
                 effective.add(code)
 
     # Explicit DENY always wins over any role-derived or direct ALLOW.
@@ -162,7 +211,9 @@ def has_permission(
     scope_allowed,
 ):
     """Check action permission plus a caller-supplied record-scope decision."""
-    validate_permission_codes([permission_code])
+    # Preserve the legacy hard-deny contract for reserved codes that are
+    # intentionally outside the public permission catalog.
     if permission_code in NEVER_GRANTABLE:
         return False
+    validate_permission_codes([permission_code])
     return permission_code in permissions and bool(scope_allowed)

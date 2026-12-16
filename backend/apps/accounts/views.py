@@ -1,4 +1,7 @@
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -7,6 +10,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
+
+from apps.accounts.models import User
 
 
 @ensure_csrf_cookie
@@ -35,7 +40,8 @@ class LoginView(APIView):
             return Response({"detail": "Invalid username or password."}, status=400)
 
         login(request, user)
-        return Response({"user": self.serialize_user(user)})
+        request.session["accounts_session_version"] = user.session_version
+        return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
     def serialize_user(user):
@@ -44,7 +50,42 @@ class LoginView(APIView):
             "username": user.username,
             "display_name": user.display_name,
             "is_platform_super_admin": user.is_platform_super_admin,
+            "must_change_password": user.must_change_password,
         }
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        current_password = request.data.get("current_password", "")
+        new_password = request.data.get("new_password", "")
+        if not isinstance(current_password, str) or not isinstance(new_password, str):
+            return Response({"detail": "Current and new passwords are required."}, status=400)
+        if not current_password or not new_password:
+            return Response({"detail": "Current and new passwords are required."}, status=400)
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if not user.check_password(current_password):
+                return Response({"detail": "Current password is incorrect."}, status=400)
+            if current_password == new_password:
+                return Response({"detail": "New password must be different."}, status=400)
+            try:
+                validate_password(new_password, user=user)
+            except ValidationError as exc:
+                return Response({"detail": list(exc.messages)}, status=400)
+
+            user.set_password(new_password)
+            user.must_change_password = False
+            user.session_version += 1
+            user.save(update_fields=["password", "must_change_password", "session_version"])
+
+        # Keep this session authenticated while invalidating every other session.
+        update_session_auth_hash(request, user)
+        request.session["accounts_session_version"] = user.session_version
+        return Response({"user": LoginView.serialize_user(user), "detail": "Password changed."})
 
 
 @method_decorator(csrf_protect, name="dispatch")
