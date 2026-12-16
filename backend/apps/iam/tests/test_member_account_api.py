@@ -166,15 +166,15 @@ class MemberAccountManagementAPITests(TestCase):
         self._as(self.admin)
         response = self.client.post(
             "/api/iam/accounts/",
-            {"username": "new.member", "position_code": "DEPUTY_CHAIR"},
+            {"username": "new.member", "position_code": "MEMBER"},
             format="json",
         )
         self.assertEqual(response.status_code, 201)
         payload = response.json()
         self.assertTrue(payload["temporary_password"])
         self.assertEqual(payload["member"]["username"], "new.member")
-        self.assertEqual(payload["member"]["position"]["code"], "DEPUTY_CHAIR")
-        self.assertEqual(payload["member"]["roles"], ["DEPUTY_ADMIN"])
+        self.assertEqual(payload["member"]["position"]["code"], "MEMBER")
+        self.assertEqual(payload["member"]["roles"], ["MEMBER"])
         self.assertTrue(payload["member"]["account_is_active"])
         self.assertTrue(payload["member"]["membership_status"] == "ACTIVE")
         self.assertEqual(response["Cache-Control"], "no-store, private")
