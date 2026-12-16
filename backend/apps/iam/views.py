@@ -1,0 +1,295 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import User
+from apps.accounts.security import (
+    create_member_account,
+    reset_user_password_with_temporary_password,
+    revoke_all_sessions,
+)
+from apps.iam.api_permissions import HasIAMPermission
+from apps.iam.authorization import has_iam_permission
+from apps.iam.models import (
+    CommitteeMembership,
+    MembershipRole,
+    OrganizationalPosition,
+    Role,
+)
+
+
+POSITION_ROLE_MAP = {
+    "CHAIR": "ADMIN",
+    "DEPUTY_CHAIR": "DEPUTY_ADMIN",
+    "GOV_COORDINATOR": "ADMIN",
+    "DEPUTY_GOV_COORDINATOR": "ADMIN",
+    "MEMBER": "MEMBER",
+}
+
+
+def serialize_membership(membership):
+    return {
+        "id": membership.pk,
+        "user_id": membership.user_id,
+        "username": membership.user.username,
+        "display_name": membership.user.display_name,
+        "account_is_active": membership.user.is_active,
+        "membership_status": membership.status,
+        "position": {
+            "code": membership.position.code,
+            "name_ar": membership.position.name_ar,
+            "name_en": membership.position.name_en,
+        },
+        "roles": list(
+            membership.role_assignments.filter(
+                revoked_at__isnull=True, role__is_active=True
+            ).order_by("role__code").values_list("role__code", flat=True)
+        ),
+        "created_at": membership.created_at,
+        "updated_at": membership.updated_at,
+    }
+
+
+def no_store(response):
+    response["Cache-Control"] = "no-store, private"
+    response["Pragma"] = "no-cache"
+    return response
+
+
+class MemberAccountsView(APIView):
+    permission_classes = [IsAuthenticated, HasIAMPermission]
+
+    def get_required_permission(self, request):
+        return {
+            "GET": "iam.accounts.view",
+            "POST": "iam.accounts.create",
+        }.get(request.method)
+
+    def get(self, request):
+        memberships = (
+            CommitteeMembership.objects.select_related("user", "position")
+            .prefetch_related("role_assignments__role")
+            .order_by("user__username")
+        )
+        query = request.query_params.get("q", "").strip()
+        if query:
+            memberships = memberships.filter(user__username__icontains=query)
+        return Response(
+            {"results": [serialize_membership(item) for item in memberships]}
+        )
+
+    def post(self, request):
+        if not has_iam_permission(request.user, "iam.positions.assign"):
+            return Response(
+                {"detail": "You cannot assign organizational positions."},
+                status=403,
+            )
+
+        username = request.data.get("username")
+        position_code = request.data.get("position_code")
+        if not isinstance(username, str) or not isinstance(position_code, str):
+            return Response(
+                {"detail": "Username and position_code are required."}, status=400
+            )
+        username = username.strip()
+        position_code = position_code.strip().upper()
+        if not username or not position_code:
+            return Response(
+                {"detail": "Username and position_code are required."}, status=400
+            )
+        if "role_code" in request.data or "is_platform_super_admin" in request.data:
+            return Response(
+                {"detail": "System roles are derived from the approved position mapping."},
+                status=400,
+            )
+
+        username_field = User._meta.get_field("username")
+        try:
+            username_field.clean(username, None)
+        except ValidationError as exc:
+            return Response({"detail": list(exc.messages)}, status=400)
+
+        role_code = POSITION_ROLE_MAP.get(position_code)
+        if role_code is None:
+            return Response({"detail": "Unknown organizational position."}, status=400)
+
+        try:
+            position = OrganizationalPosition.objects.get(
+                code=position_code, is_active=True
+            )
+            role = Role.objects.get(code=role_code, is_active=True)
+        except (OrganizationalPosition.DoesNotExist, Role.DoesNotExist):
+            return Response(
+                {"detail": "The selected position or mapped role is unavailable."},
+                status=400,
+            )
+
+        if User.objects.filter(username=username).exists():
+            return Response({"detail": "This username is already in use."}, status=409)
+
+        try:
+            with transaction.atomic():
+                user, temporary_password = create_member_account(username)
+                membership = CommitteeMembership.objects.create(
+                    user=user,
+                    position=position,
+                    status=CommitteeMembership.Status.ACTIVE,
+                    joined_at=timezone.now(),
+                )
+                MembershipRole.objects.create(
+                    membership=membership,
+                    role=role,
+                    assigned_by=request.user,
+                )
+        except IntegrityError:
+            return Response(
+                {"detail": "The account could not be created because a related record already exists."},
+                status=409,
+            )
+
+        response = Response(
+            {
+                "member": serialize_membership(membership),
+                "temporary_password": temporary_password,
+                "password_notice": "This password is shown once. Share it securely with the member.",
+            },
+            status=201,
+        )
+        return no_store(response)
+
+
+class MemberAccountActionView(APIView):
+    permission_classes = [IsAuthenticated, HasIAMPermission]
+
+    ACTION_PERMISSIONS = {
+        "activate": "iam.accounts.activate",
+        "deactivate": "iam.accounts.deactivate",
+        "reset-password": "iam.passwords.reset",
+        "revoke-sessions": "iam.sessions.revoke_all",
+    }
+
+    def get_required_permission(self, request):
+        return self.ACTION_PERMISSIONS.get(self.kwargs.get("action"))
+
+    def post(self, request, user_id, action):
+        if action not in self.ACTION_PERMISSIONS:
+            return Response({"detail": "Unknown account action."}, status=404)
+
+        try:
+            membership = (
+                CommitteeMembership.objects.select_related("user", "position")
+                .get(user_id=user_id)
+            )
+        except CommitteeMembership.DoesNotExist:
+            return Response({"detail": "Committee member not found."}, status=404)
+
+        if membership.user.is_platform_super_admin:
+            return Response({"detail": "Platform Super Admin is outside committee account management."}, status=404)
+
+        if action == "reset-password":
+            _, temporary_password = reset_user_password_with_temporary_password(
+                membership.user
+            )
+            return no_store(
+                Response(
+                    {
+                        "user_id": user_id,
+                        "temporary_password": temporary_password,
+                        "must_change_password": True,
+                    }
+                )
+            )
+
+        if action == "revoke-sessions":
+            user = revoke_all_sessions(membership.user)
+            return Response(
+                {"user_id": user.pk, "session_version": user.session_version}
+            )
+
+        with transaction.atomic():
+            locked_membership = (
+                CommitteeMembership.objects.select_for_update()
+                .select_related("user")
+                .get(pk=membership.pk)
+            )
+            locked_user = User.objects.select_for_update().get(
+                pk=locked_membership.user_id
+            )
+
+            if action == "deactivate":
+                is_admin = locked_membership.role_assignments.filter(
+                    revoked_at__isnull=True, role__code="ADMIN", role__is_active=True
+                ).exists()
+                if is_admin:
+                    another_active_admin = (
+                        CommitteeMembership.objects.filter(
+                            status=CommitteeMembership.Status.ACTIVE,
+                            user__is_active=True,
+                            role_assignments__revoked_at__isnull=True,
+                            role_assignments__role__code="ADMIN",
+                            role_assignments__role__is_active=True,
+                        )
+                        .exclude(pk=locked_membership.pk)
+                        .exists()
+                    )
+                    if not another_active_admin:
+                        return Response(
+                            {"detail": "The last active ADMIN account cannot be deactivated."},
+                            status=409,
+                        )
+
+                locked_user.is_active = False
+                locked_user.session_version += 1
+                locked_user.save(update_fields=["is_active", "session_version"])
+                locked_membership.status = CommitteeMembership.Status.INACTIVE
+                locked_membership.ended_at = timezone.now()
+                locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+                return Response(
+                    {
+                        "user_id": user_id,
+                        "account_is_active": False,
+                        "membership_status": locked_membership.status,
+                        "session_version": locked_user.session_version,
+                    }
+                )
+
+            locked_user.is_active = True
+            locked_user.session_version += 1
+            locked_user.save(update_fields=["is_active", "session_version"])
+            locked_membership.status = CommitteeMembership.Status.ACTIVE
+            locked_membership.ended_at = None
+            locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+            return Response(
+                {
+                    "user_id": user_id,
+                    "account_is_active": True,
+                    "membership_status": locked_membership.status,
+                    "session_version": locked_user.session_version,
+                }
+            )
+
+
+class OrganizationalPositionsView(APIView):
+    permission_classes = [IsAuthenticated, HasIAMPermission]
+    required_permission = "iam.positions.assign"
+
+    def get(self, request):
+        positions = OrganizationalPosition.objects.filter(is_active=True).order_by(
+            "sort_order", "code"
+        )
+        return Response(
+            {
+                "results": [
+                    {
+                        "code": item.code,
+                        "name_ar": item.name_ar,
+                        "name_en": item.name_en,
+                    }
+                    for item in positions
+                ]
+            }
+        )
