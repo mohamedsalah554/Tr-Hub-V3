@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.accounts.models import User
 
@@ -90,6 +90,13 @@ class BootstrapSuperAdminCommandTests(TestCase):
 
 
 
+@override_settings(
+    REST_FRAMEWORK={
+        "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+        "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+        "DEFAULT_THROTTLE_RATES": {"anon": "1000/hour"},
+    }
+)
 class AuthenticationSessionFlowTests(TestCase):
     """End-to-end session checks for the username/password API."""
 
