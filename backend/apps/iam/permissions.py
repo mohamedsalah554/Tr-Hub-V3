@@ -37,6 +37,7 @@ ADMIN_ONLY_RESTRICTED = frozenset({
     "iam.passwords.reset",
     "foundation.security.manage",
     "auditlog.configuration.manage",
+    "auditlog.records.view",
     "evaluation.annual_review.finalize",
     "evaluation.annual_review.reopen",
     "reports.export",
