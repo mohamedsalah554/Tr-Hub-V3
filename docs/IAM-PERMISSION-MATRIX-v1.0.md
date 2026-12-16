@@ -1,4 +1,4 @@
-# IAM — Permission Matrix v1.0 (Review Draft)
+# IAM — Permission Matrix v1.0
 
 Status: **Approved v1.0 — approved by the project owner. This approval authorizes implementation planning and tests, but not database migrations or Supabase schema changes.**
 
@@ -129,15 +129,9 @@ Use immutable codes in the form `<module>.<resource>.<action>`. Initial examples
 
 The final permission catalog will enumerate exact actions per module after this matrix is approved. These examples are not yet seed data.
 
-## 10. Open decisions for approval
+## 10. Historical approval questions — superseded
 
-1. Confirm that DEPUTY_ADMIN may manage operational records across all business modules but cannot assign roles/permissions, change security settings, or export reports by default.
-2. Confirm that Audit Log access is ADMIN-only for full records, with DEPUTY_ADMIN limited to operational audit events.
-3. Confirm that report export is restricted to explicitly authorized ADMIN accounts and never inherited by DEPUTY_ADMIN or MEMBER.
-4. Confirm that MEMBER access is record-assignment-based by default, with individual ALLOW/DENY grants for exceptions.
-5. Confirm that annual review finalization and reopening remain privileged ADMIN-only actions.
-
-**Implementation gate:** After approval, the exact permission catalog and tests may be implemented. No database migration or Supabase schema operation is permitted until the complete database design and permission catalog are approved.
+These questions were resolved by the project owner. The decisions are reflected in this approved v1.0 matrix and the approved Permission Catalog v1.0. They are retained here only as historical context; they are not open decisions and must not be used to reopen the approved policy.
 
 
 ## 11. Approval record
