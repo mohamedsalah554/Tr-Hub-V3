@@ -1,6 +1,6 @@
-# IAM — Logical Design v1.0 (Review Draft)
+# IAM — Logical Design v1.0
 
-Status: **Review required — no database migrations or schema changes have been applied.**
+Status: **Approved v1.0 — project owner approved.** This is the logical design baseline. Implementation is partial; see the [Master Project Baseline](TR-HUB-V3-MASTER-BASELINE-v1.0.md) for current code/database status.
 
 ## 1. Purpose and boundaries
 
@@ -12,7 +12,7 @@ The V3 system serves exactly one Training & Development Committee in Qalyubia. T
 
 Keep these concepts separate:
 
-- **User account**: credentials and authentication identity. Username is required; email is optional.
+- **User account**: credentials and authentication identity. Username is required; the custom User model has no email field and email is not part of the account lifecycle.
 - **Committee membership**: whether an account is an active member of the committee and its membership lifecycle.
 - **Organizational position**: the person's real committee position (Chair, Deputy Chair, Governorate Coordinator, Deputy Governorate Coordinator, or ordinary member). This is descriptive organizational data, not an authorization role.
 - **System role**: a technical role used to grant access.
@@ -48,11 +48,13 @@ Multiple system roles per user are supported where explicitly assigned. The plat
 ## 5. Provisioning and lifecycle
 
 - Public registration, invitations, OTP, verification codes, and mandatory email are out of scope.
-- Committee accounts are created by authorized administrators.
-- Creating a member, user account, committee membership, organizational position, and initial system role must be one atomic transaction.
+- Committee accounts are created by authorized administrators; public registration is prohibited.
+- Every new member account receives a securely generated temporary password. The plaintext is disclosed to the authorized administrator once only; only the password hash is stored.
+- The account is created with `must_change_password=true`. Until the member changes that password, the account is restricted to the identity, CSRF, password-change, and logout operations required to complete the first-login flow.
+- Creating a member, user account, committee membership, organizational position, initial system role, and audit event must be one atomic transaction.
 - If any part fails, none of the related records may be committed.
-- Deactivation must revoke committee access and invalidate active sessions.
-- Password changes and administrative credential resets must invalidate other active sessions.
+- Deactivation must revoke committee access and invalidate active sessions. The session's stored version must be checked against the current database value on every authenticated request.
+- A successful forced password change clears `must_change_password`, rotates the current session, increments `session_version`, and invalidates other active sessions. Administrative credential resets and account deactivation also invalidate active sessions.
 - The Super Admin is created only by the internal bootstrap command; the command must refuse to create a second platform Super Admin.
 
 ## 6. Authorization evaluation
@@ -116,4 +118,4 @@ Permission checks must be tested at API level, including anonymous access, inact
 - Member + account + membership + role provisioning is atomic.
 - Deactivation and credential changes revoke relevant sessions.
 - All authorization is enforced server-side and sensitive changes are auditable.
-- No schema migration is created until this logical design and the physical database design are approved.
+- The logical design is approved. Any future production schema change still requires its own explicit database-operation approval and a reviewed migration.
