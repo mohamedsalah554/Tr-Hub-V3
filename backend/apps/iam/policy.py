@@ -40,29 +40,59 @@ def _admin_baseline():
 
 
 def _deputy_admin_baseline():
-    # Operational access across business modules, without privileged controls.
-    codes = set(PERMISSIONS) - ADMIN_ONLY_RESTRICTED - NEVER_GRANTABLE
-    codes -= {
-        "reports.export",
-        "auditlog.records.view",
-        "auditlog.configuration.manage",
-        "iam.roles.assign",
-        "iam.permissions.grant",
-        "foundation.security.manage",
-    }
-    # Deputy IAM access is limited to accounts and membership visibility.
-    codes -= {
-        "iam.accounts.create",
-        "iam.accounts.update",
-        "iam.accounts.activate",
-        "iam.accounts.deactivate",
-        "iam.memberships.manage",
-        "iam.positions.assign",
-        "iam.sessions.revoke_all",
-        "iam.passwords.reset",
-    }
-    codes.add("auditlog.operational_events.view")
-    return frozenset(codes)
+    # Preserve the previously approved DEPUTY_ADMIN baseline exactly.
+    # Do not infer Deputy access from the full catalog: new catalog entries
+    # must not silently become permissions for this role.
+    return frozenset({
+        "foundation.settings.view",
+        "foundation.references.view",
+        "iam.accounts.view",
+        "iam.memberships.view",
+        "iam.roles.view",
+        "iam.permissions.view",
+        "iam.access.view_own",
+        "iam.passwords.change_own",
+        "members.records.view",
+        "members.records.create",
+        "members.records.update",
+        "members.profile.view_own",
+        "members.profile.update_own",
+        "planning.annual_plans.view",
+        "planning.annual_plans.manage",
+        "planning.period_plans.view",
+        "planning.period_plans.manage",
+        "planning.projects.view",
+        "planning.projects.manage",
+        "planning.tasks.view_assigned",
+        "planning.tasks.manage_assigned",
+        "training.programs.view",
+        "training.programs.manage",
+        "training.registrations.view",
+        "training.registrations.manage",
+        "training.attendance.view",
+        "training.attendance.manage",
+        "training.certificates.view",
+        "training.certificates.manage",
+        "surveys.forms.view",
+        "surveys.forms.manage",
+        "surveys.responses.submit",
+        "surveys.responses.view_own",
+        "surveys.responses.view",
+        "trainers.records.view",
+        "trainers.records.create",
+        "trainers.records.update",
+        "trainers.assignments.manage",
+        "trainers.evaluations.view",
+        "trainers.evaluations.manage",
+        "evaluation.forms.view",
+        "evaluation.forms.manage",
+        "evaluation.assignments.view",
+        "evaluation.assignments.manage",
+        "evaluation.responses.submit_assigned",
+        "evaluation.responses.view_assigned",
+        "evaluation.annual_review.view",
+        "auditlog.operational_events.view",
+    })
 
 
 ROLE_BASELINES = {
