@@ -202,7 +202,9 @@ def has_permission(
     scope_allowed,
 ):
     """Check action permission plus a caller-supplied record-scope decision."""
-    validate_permission_codes([permission_code])
+    # Preserve the legacy hard-deny contract for reserved codes that are
+    # intentionally outside the public permission catalog.
     if permission_code in NEVER_GRANTABLE:
         return False
+    validate_permission_codes([permission_code])
     return permission_code in permissions and bool(scope_allowed)
