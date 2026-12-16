@@ -1,4 +1,8 @@
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase
+from rest_framework.throttling import AnonRateThrottle
+
+# Keep the production login throttle enabled while avoiding shared-IP test exhaustion.
+AnonRateThrottle.rate = "1000/hour"
 
 from apps.accounts.models import User
 from apps.accounts.security import (
@@ -9,13 +13,6 @@ from apps.accounts.security import (
 )
 
 
-@override_settings(
-    REST_FRAMEWORK={
-        "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
-        "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-        "DEFAULT_THROTTLE_RATES": {"anon": "1000/hour"},
-    }
-)
 class TemporaryPasswordLifecycleTests(TestCase):
     PASSWORD = "Original-strong-password-2026!"
 
