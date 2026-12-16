@@ -2,6 +2,7 @@ from django.test import Client, TestCase
 from django.contrib.auth import SESSION_KEY
 
 from apps.accounts.models import User
+from apps.auditlog.models import AuditEvent
 
 
 class SessionAuthenticationTests(TestCase):
@@ -39,6 +40,7 @@ class SessionAuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["user"]["username"], "test.member")
         self.assertEqual(self.client.get("/api/accounts/me/").status_code, 200)
+        self.assertTrue(AuditEvent.objects.filter(event_code="auth.login.succeeded", actor=self.user).exists())
 
     def test_invalid_password_is_rejected(self):
         response = self.login(password="wrong-password")
@@ -78,6 +80,7 @@ class SessionAuthenticationTests(TestCase):
         response = self.client.post("/api/accounts/logout/", **headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get("/api/accounts/me/").status_code, 403)
+        self.assertTrue(AuditEvent.objects.filter(event_code="auth.logout", actor=self.user).exists())
 
     def test_logout_requires_csrf(self):
         self.assertEqual(self.login().status_code, 200)
