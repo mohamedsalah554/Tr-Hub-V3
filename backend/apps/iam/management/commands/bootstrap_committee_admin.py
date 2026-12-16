@@ -1,8 +1,5 @@
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, transaction
-from getpass import getpass
 
 from apps.accounts.models import User
 from apps.accounts.security import create_member_account
@@ -40,15 +37,6 @@ class Command(BaseCommand):
 
         if User.objects.filter(username__iexact=username).exists():
             raise CommandError("This username is already in use.")
-
-        password = getpass("Temporary password for the first Committee ADMIN: ")
-        confirmation = getpass("Confirm temporary password: ")
-        if not password or password != confirmation:
-            raise CommandError("Passwords are empty or do not match.")
-        try:
-            validate_password(password, user=User(username=username))
-        except ValidationError as exc:
-            raise CommandError(" ".join(exc.messages)) from exc
 
         try:
             with transaction.atomic():
