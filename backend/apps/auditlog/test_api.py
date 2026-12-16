@@ -1,8 +1,9 @@
-from rest_framework.test import APIClient
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.auditlog.services import record_event
+from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
 
 
 class AuditEventsAPITests(TestCase):
@@ -17,6 +18,23 @@ class AuditEventsAPITests(TestCase):
             username="audit.member",
             password="Strong-audit-member-password-2026!",
         )
+        self.deputy = User.objects.create_user(
+            username="audit.deputy",
+            password="Strong-audit-deputy-password-2026!",
+        )
+        deputy_position = OrganizationalPosition.objects.get(code="DEPUTY_CHAIR")
+        deputy_role = Role.objects.get(code="DEPUTY_ADMIN")
+        deputy_membership = CommitteeMembership.objects.create(
+            user=self.deputy,
+            position=deputy_position,
+            status=CommitteeMembership.Status.ACTIVE,
+        )
+        MembershipRole.objects.create(
+            membership=deputy_membership,
+            role=deputy_role,
+            assigned_by=self.super_admin,
+        )
+
         record_event(
             event_code="iam.account.created",
             actor=self.super_admin,
@@ -30,13 +48,29 @@ class AuditEventsAPITests(TestCase):
             target_type="account",
             target_id=str(self.member.pk),
         )
+        record_event(
+            event_code="training.program.created",
+            actor=self.deputy,
+            target_type="training_program",
+            target_id="TR-001",
+            metadata={"program_name": "Introductory Training"},
+        )
 
-    def test_super_admin_can_view_audit_events_without_committee_membership(self):
+    def test_super_admin_can_view_full_audit_events_without_committee_membership(self):
         self.client.force_authenticate(user=self.super_admin)
         response = self.client.get("/api/auditlog/events/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 2)
-        self.assertEqual(response.data["results"][0]["event_code"], "auth.login.succeeded")
+        self.assertEqual(response.data["count"], 3)
+        self.assertEqual(response.data["results"][0]["event_code"], "training.program.created")
+
+    def test_deputy_can_view_operational_events_but_not_security_events(self):
+        self.client.force_authenticate(user=self.deputy)
+        response = self.client.get("/api/auditlog/events/")
+        self.assertEqual(response.status_code, 200)
+        event_codes = {event["event_code"] for event in response.data["results"]}
+        self.assertEqual(event_codes, {"training.program.created"})
+        self.assertNotIn("auth.login.succeeded", event_codes)
+        self.assertNotIn("iam.account.created", event_codes)
 
     def test_member_cannot_view_audit_events(self):
         self.client.force_authenticate(user=self.member)
