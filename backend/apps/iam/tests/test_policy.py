@@ -154,6 +154,17 @@ class PermissionResolverTests(SimpleTestCase):
 
 
 class PermissionEngineParityTests(SimpleTestCase):
+    def resolve(self, **overrides):
+        args = {
+            "is_authenticated": True,
+            "is_active": True,
+            "membership_status": "ACTIVE",
+            "roles": (),
+            "grants": (),
+        }
+        args.update(overrides)
+        return resolve_permissions(**args)
+
     def test_legacy_facade_matches_canonical_action_decisions(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
         from apps.iam.policy import has_permission as canonical_has_permission
