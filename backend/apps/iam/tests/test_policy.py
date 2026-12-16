@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from django.test import SimpleTestCase
 
 from apps.iam.policy import (
+    MEMBER_NON_GRANTABLE,
     ROLE_BASELINES,
     has_permission,
     resolve_permissions,
@@ -121,7 +122,7 @@ class PermissionResolverTests(SimpleTestCase):
 
         self.assertEqual(MEMBER_NON_GRANTABLE, ADMIN_ONLY_RESTRICTED)
 
-    def test_member_can_receive_explicit_non_privileged_permissions(self):
+    def test_member_can_receive_explicitly_assignable_permissions(self):
         for code in (
             "iam.roles.view",
             "iam.permissions.view",
