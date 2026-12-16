@@ -2,61 +2,66 @@ from io import StringIO
 
 from django.core.management import call_command, CommandError
 from django.test import TestCase
-from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.auditlog.models import AuditEvent
-from apps.iam.models import CommitteeMembership, MembershipRole, Role
+from apps.iam.models import CommitteeMembership, MembershipRole
 
 
 class BootstrapCommitteeAdminCommandTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            username="first.chair", password="StrongPassword123!"
+        self.super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-platform-password-2026!",
+            is_platform_super_admin=True,
         )
 
-    def run_command(self, username="first.chair", position="CHAIR"):
+    def run_command(self, username="first.chair", position="CHAIR", approved_by="platform.root"):
         output = StringIO()
         call_command(
             "bootstrap_committee_admin",
             username=username,
-            position=position,
+            position_code=position,
+            approved_by=approved_by,
             stdout=output,
         )
         return output.getvalue()
 
-    def test_bootstraps_first_admin_and_writes_audit_event(self):
+    def test_bootstraps_first_admin_account_and_writes_audit_event(self):
         output = self.run_command()
-
-        membership = CommitteeMembership.objects.get(user=self.user)
+        user = User.objects.get(username="first.chair")
+        membership = CommitteeMembership.objects.get(user=user)
         assignment = MembershipRole.objects.get(membership=membership)
 
+        self.assertTrue(user.must_change_password)
+        self.assertFalse(user.is_platform_super_admin)
         self.assertEqual(membership.position.code, "CHAIR")
         self.assertEqual(assignment.role.code, "ADMIN")
-        self.assertIn("Initial Committee ADMIN created", output)
+        self.assertEqual(assignment.assigned_by, self.super_admin)
+        self.assertIn("Temporary password (shown once):", output)
         event = AuditEvent.objects.get(event_code="iam.bootstrap.committee_admin")
+        self.assertEqual(event.actor, self.super_admin)
         self.assertEqual(event.target_id, str(membership.pk))
-        self.assertEqual(event.metadata["username"], self.user.username)
+        self.assertEqual(event.metadata["username"], user.username)
 
-    def test_bootstrap_cannot_be_reused_even_if_assignment_is_revoked(self):
+    def test_bootstrap_cannot_be_reused_even_if_first_role_is_revoked(self):
         self.run_command()
-        MembershipRole.objects.filter(membership__user=self.user).update(
-            revoked_at=timezone.now()
-        )
-        another = User.objects.create_user(
-            username="second.chair", password="StrongPassword123!"
-        )
+        membership = CommitteeMembership.objects.get(user__username="first.chair")
+        MembershipRole.objects.filter(membership=membership).update(revoked_at=membership.created_at)
         with self.assertRaises(CommandError):
-            self.run_command(username=another.username)
+            self.run_command(username="second.chair")
 
-    def test_platform_super_admin_cannot_be_bootstrapped_as_committee_admin(self):
-        self.user.is_platform_super_admin = True
-        self.user.save(update_fields=["is_platform_super_admin"])
+    def test_requires_active_platform_super_admin_approval(self):
         with self.assertRaises(CommandError):
-            self.run_command()
-        self.assertFalse(CommitteeMembership.objects.filter(user=self.user).exists())
+            self.run_command(approved_by="unknown.user")
+        self.assertFalse(CommitteeMembership.objects.exists())
 
-    def test_member_position_is_not_accepted_for_admin_bootstrap(self):
+    def test_platform_super_admin_cannot_be_reused_as_committee_admin(self):
         with self.assertRaises(CommandError):
-            self.run_command(position="MEMBER")
-        self.assertFalse(CommitteeMembership.objects.filter(user=self.user).exists())
+            self.run_command(username="platform.root")
+        self.assertFalse(CommitteeMembership.objects.filter(user=self.super_admin).exists())
+
+    def test_non_admin_position_is_rejected(self):
+        with self.assertRaises(CommandError):
+            self.run_command(position="DEPUTY_CHAIR")
+        self.assertFalse(CommitteeMembership.objects.exists())
