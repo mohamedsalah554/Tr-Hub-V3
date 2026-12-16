@@ -16,6 +16,7 @@ def populate_leadership_slots(apps, schema_editor):
     leadership_ids = Position.objects.filter(code__in=LEADERSHIP_POSITION_CODES).values_list("id", flat=True)
     memberships = Membership.objects.filter(
         status="ACTIVE",
+        user__is_active=True,
         position_id__in=leadership_ids,
     ).order_by("position_id", "pk")
     seen = set()
