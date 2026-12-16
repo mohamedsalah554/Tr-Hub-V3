@@ -262,7 +262,7 @@ export default function App() {
           {user.is_platform_super_admin && <section className="login-card bootstrap-card">
             <div className="login-card-heading"><span className="login-icon">✦</span><div><h2>{t.bootstrapTitle}</h2><p>{t.eyebrow}</p></div></div>
             <p className="bootstrap-subtitle">{t.bootstrapSubtitle}</p>
-            {!bootstrapStatus ? <p className="password-hint">{t.bootstrapLoading}</p> : bootstrapStatus.bootstrapped ? <p className="bootstrap-complete">{t.bootstrapDone}</p> : <form onSubmit={handleBootstrap}>
+            {!bootstrapStatus ? <p className={bootstrapError ? 'login-error' : 'password-hint'} role={bootstrapError ? 'alert' : undefined}>{bootstrapError || t.bootstrapLoading}</p> : bootstrapStatus.bootstrapped ? <p className="bootstrap-complete">{t.bootstrapDone}</p> : <form onSubmit={handleBootstrap}>
               <label htmlFor="bootstrap-username">{t.bootstrapUsername}</label>
               <input id="bootstrap-username" value={bootstrapUsername} onChange={event => setBootstrapUsername(event.target.value)} autoComplete="off" required />
               <label htmlFor="bootstrap-position">{t.bootstrapPosition}</label>
