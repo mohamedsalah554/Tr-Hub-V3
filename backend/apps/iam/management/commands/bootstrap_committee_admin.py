@@ -1,100 +1,87 @@
-"""One-time bootstrap for the first Committee ADMIN membership.
-
-This command does not create accounts or alter the Platform Super Admin.
-Run it only during initial committee setup, with an existing active account.
-"""
+"""One-time, Super-Admin-approved bootstrap for the first Committee ADMIN."""
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
-from django.utils import timezone
+from django.db import IntegrityError, transaction
 
 from apps.accounts.models import User
+from apps.accounts.security import create_member_account
 from apps.auditlog.services import record_event
-from apps.iam.models import (
-    CommitteeMembership,
-    MembershipRole,
-    OrganizationalPosition,
-    Role,
-)
+from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
 
 
-ADMIN_POSITIONS = {
-    "CHAIR",
-    "GOV_COORDINATOR",
-    "DEPUTY_GOV_COORDINATOR",
-}
+ADMIN_POSITIONS = frozenset({"CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR"})
 
 
 class Command(BaseCommand):
-    help = "Create the first Committee ADMIN membership exactly once."
+    help = "Create the first Committee ADMIN account exactly once during secure setup."
 
     def add_arguments(self, parser):
         parser.add_argument("--username", required=True)
-        parser.add_argument("--position", required=True, choices=sorted(ADMIN_POSITIONS))
+        parser.add_argument("--position-code", required=True, choices=sorted(ADMIN_POSITIONS))
+        parser.add_argument("--approved-by", required=True, help="Active Platform Super Admin username.")
 
     def handle(self, *args, **options):
         username = options["username"].strip()
-        position_code = options["position"]
+        approved_by = options["approved_by"].strip()
+        position_code = options["position_code"]
+        if not username or not approved_by:
+            raise CommandError("Username and approving Super Admin are required.")
 
-        with transaction.atomic():
-            try:
-                admin_role = Role.objects.select_for_update().get(
-                    code="ADMIN", is_active=True
+        username_field = User._meta.get_field("username")
+        try:
+            username_field.clean(username, None)
+        except ValidationError as exc:
+            raise CommandError(" ".join(exc.messages)) from exc
+
+        try:
+            with transaction.atomic():
+                # Lock the one platform root row to serialize concurrent bootstrap attempts.
+                platform_admin = User.objects.select_for_update().get(
+                    username=approved_by,
+                    is_platform_super_admin=True,
+                    is_active=True,
                 )
-            except Role.DoesNotExist as exc:
-                raise CommandError("The ADMIN role is not seeded or active.") from exc
+                admin_role = Role.objects.select_for_update().get(code="ADMIN", is_active=True)
+                # Historical assignments count too: revoking the first ADMIN never reopens bootstrap.
+                if MembershipRole.objects.filter(role=admin_role).exists():
+                    raise CommandError("The first Committee ADMIN has already been bootstrapped.")
 
-            # Any historical ADMIN assignment permanently closes the bootstrap path.
-            if MembershipRole.objects.filter(role=admin_role).exists():
-                raise CommandError(
-                    "Initial Committee ADMIN bootstrap has already been used."
+                position = OrganizationalPosition.objects.get(code=position_code, is_active=True)
+                if User.objects.filter(username__iexact=username).exists():
+                    raise CommandError("This username is already in use.")
+
+                user, temporary_password = create_member_account(username)
+                membership = CommitteeMembership.objects.create(
+                    user=user,
+                    position=position,
+                    status=CommitteeMembership.Status.ACTIVE,
                 )
-
-            try:
-                user = User.objects.select_for_update().get(username=username)
-            except User.DoesNotExist as exc:
-                raise CommandError("The target username does not exist.") from exc
-
-            if not user.is_active:
-                raise CommandError("The target account must be active.")
-            if user.is_platform_super_admin:
-                raise CommandError(
-                    "Platform Super Admin cannot be converted into a committee member."
+                MembershipRole.objects.create(
+                    membership=membership,
+                    role=admin_role,
+                    assigned_by=platform_admin,
                 )
-            if CommitteeMembership.objects.filter(user=user).exists():
-                raise CommandError("The target account already has a committee membership.")
-
-            try:
-                position = OrganizationalPosition.objects.get(
-                    code=position_code, is_active=True
+                record_event(
+                    event_code="iam.bootstrap.committee_admin",
+                    actor=platform_admin,
+                    target_type="committee_membership",
+                    target_id=membership.pk,
+                    metadata={
+                        "username": user.username,
+                        "position_code": position.code,
+                        "role_code": admin_role.code,
+                        "bootstrap_source": "one_time_management_command",
+                    },
                 )
-            except OrganizationalPosition.DoesNotExist as exc:
-                raise CommandError("The selected organizational position is unavailable.") from exc
+        except User.DoesNotExist as exc:
+            raise CommandError("An active Platform Super Admin must approve this bootstrap.") from exc
+        except (Role.DoesNotExist, OrganizationalPosition.DoesNotExist) as exc:
+            raise CommandError("The selected position or ADMIN role is unavailable.") from exc
+        except IntegrityError as exc:
+            raise CommandError("Committee ADMIN bootstrap could not be completed.") from exc
 
-            membership = CommitteeMembership.objects.create(
-                user=user,
-                position=position,
-                status=CommitteeMembership.Status.ACTIVE,
-                joined_at=timezone.now(),
-            )
-            MembershipRole.objects.create(
-                membership=membership,
-                role=admin_role,
-                assigned_by=None,
-            )
-            record_event(
-                event_code="iam.bootstrap.committee_admin",
-                target_type="committee_membership",
-                target_id=membership.pk,
-                metadata={
-                    "username": user.username,
-                    "position_code": position.code,
-                    "role_code": admin_role.code,
-                    "bootstrap_source": "one_time_management_command",
-                },
-            )
-
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Initial Committee ADMIN created for {username} ({position_code})."
-            )
-        )
+        self.stdout.write(self.style.SUCCESS(
+            f"Initial Committee ADMIN '{username}' created at position {position_code}."
+        ))
+        self.stdout.write(f"Temporary password (shown once): {temporary_password}")
+        self.stdout.write("The account must change this password at first login.")
