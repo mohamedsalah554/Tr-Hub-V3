@@ -30,16 +30,17 @@ def get_user_iam_context(user):
             revoked_at__isnull=True, role__is_active=True
         ).values_list("role__code", flat=True)
     )
-    grants = list(
-        membership.permission_grants.filter(
+    grants = [
+        {
+            "code": grant["permission__code"],
+            "effect": grant["effect"],
+            "expires_at": grant["expires_at"],
+            "revoked_at": grant["revoked_at"],
+        }
+        for grant in membership.permission_grants.filter(
             revoked_at__isnull=True, permission__is_active=True
-        ).values(
-            code="permission__code",
-            effect="effect",
-            expires_at="expires_at",
-            revoked_at="revoked_at",
-        )
-    )
+        ).values("permission__code", "effect", "expires_at", "revoked_at")
+    ]
     try:
         permissions = resolve_permissions(
             is_authenticated=True,
