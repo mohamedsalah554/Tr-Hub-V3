@@ -10,6 +10,7 @@ from apps.auditlog.models import AuditEvent
 SENSITIVE_KEY_PARTS = (
     "password", "passwd", "secret", "token", "credential",
     "authorization", "cookie", "api_key", "private_key",
+    "password_hash", "hash", "session", "otp", "verification_code", "csrf", "salt",
 )
 EVENT_CODE_RE = re.compile(r"^[a-z][a-z0-9_.-]{2,99}$")
 
