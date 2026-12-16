@@ -290,16 +290,42 @@ class PermissionEngineParityTests(SimpleTestCase):
             )
         )
 
-    def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
+    def test_super_admin_uses_independent_platform_override_in_legacy_facade(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
 
-        self.assertFalse(
+        self.assertTrue(
             legacy_has_permission(
                 "foundation.settings.manage",
-                roles=("ADMIN",),
                 is_platform_super_admin=True,
+                membership_is_active=False,
             )
         )
+        self.assertTrue(
+            legacy_has_permission(
+                "reports.export",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertFalse(
+            legacy_has_permission(
+                "auditlog.records.delete",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+
+    def test_platform_super_admin_gets_full_catalog_except_hard_denies(self):
+        from apps.iam.catalog import PERMISSIONS, NEVER_GRANTABLE
+
+        permissions = self.resolve(
+            membership_status=None,
+            roles=(),
+            is_platform_super_admin=True,
+        )
+        self.assertEqual(permissions, frozenset(PERMISSIONS) - NEVER_GRANTABLE)
+        self.assertIn("reports.export", permissions)
+        self.assertNotIn("auditlog.records.delete", permissions)
 
     def test_explicit_report_export_requires_admin_approval_in_both_apis(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
