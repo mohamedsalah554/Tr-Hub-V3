@@ -11,6 +11,7 @@ class AccountSecurityMiddleware:
         "/api/accounts/login/",
         "/api/accounts/logout/",
         "/api/accounts/change-password/",
+        "/api/accounts/me/",
     }
 
     def __init__(self, get_response):
