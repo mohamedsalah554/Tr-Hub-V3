@@ -128,7 +128,14 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = False
-CSRF_TRUSTED_ORIGINS = [
+# Trusted origins for the Codespaces Vite proxy and explicitly configured deployments.
+# Keep CSRF protection enabled; these entries only allow the expected development origins.
+DEFAULT_CSRF_TRUSTED_ORIGINS = [
+    "https://localhost:5173",
+    "http://localhost:5173",
+    "https://*.app.github.dev",
+]
+CSRF_TRUSTED_ORIGINS = DEFAULT_CSRF_TRUSTED_ORIGINS + [
     origin.strip()
     for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
