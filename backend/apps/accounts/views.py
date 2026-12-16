@@ -85,7 +85,7 @@ class ChangePasswordView(APIView):
         # Keep this session authenticated while invalidating every other session.
         update_session_auth_hash(request, user)
         request.session["accounts_session_version"] = user.session_version
-        return Response({"user": self.serialize_user(user), "detail": "Password changed."})
+        return Response({"user": LoginView.serialize_user(user), "detail": "Password changed."})
 
 
 @method_decorator(csrf_protect, name="dispatch")
