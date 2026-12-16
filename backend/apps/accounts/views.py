@@ -41,7 +41,7 @@ class LoginView(APIView):
 
         login(request, user)
         request.session["accounts_session_version"] = user.session_version
-        return Response({"user": self.serialize_user(user)})
+        return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
     def serialize_user(user):
