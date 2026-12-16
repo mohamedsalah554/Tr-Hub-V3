@@ -58,8 +58,6 @@ def _deputy_admin_baseline():
         "iam.accounts.deactivate",
         "iam.memberships.manage",
         "iam.positions.assign",
-        "iam.roles.view",
-        "iam.permissions.view",
         "iam.sessions.revoke_all",
         "iam.passwords.reset",
     }
@@ -70,8 +68,20 @@ def _deputy_admin_baseline():
 ROLE_BASELINES = {
     "ADMIN": _admin_baseline(),
     "DEPUTY_ADMIN": _deputy_admin_baseline(),
-    # MEMBER receives no module-wide baseline.
-    "MEMBER": frozenset(),
+    # Approved MEMBER baseline: self-service, intended survey participation,
+    # and assigned evaluation-task participation. Record/audience scope is
+    # still mandatory at the API/object-permission layer.
+    "MEMBER": frozenset({
+        "iam.access.view_own",
+        "iam.passwords.change_own",
+        "members.profile.view_own",
+        "members.profile.update_own",
+        "surveys.forms.view",
+        "surveys.responses.submit",
+        "surveys.responses.view_own",
+        "evaluation.assignments.view",
+        "evaluation.responses.submit_assigned",
+    }),
 }
 
 
