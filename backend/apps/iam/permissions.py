@@ -65,12 +65,19 @@ def has_permission(
     """
     if (
         not account_is_active
-        or not membership_is_active
-        or is_platform_super_admin
+        or (not membership_is_active and not is_platform_super_admin)
         or permission_code in HARD_DENIED_PERMISSIONS
         or not is_known_permission(permission_code)
     ):
         return False
+
+    if is_platform_super_admin:
+        effective = resolve_permissions(
+            is_authenticated=True,
+            is_active=True,
+            is_platform_super_admin=True,
+        )
+        return permission_code in effective
 
     grants = [
         {"code": code, "effect": effect}
