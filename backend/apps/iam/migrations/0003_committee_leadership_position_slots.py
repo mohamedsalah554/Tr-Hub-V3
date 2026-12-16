@@ -36,6 +36,23 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
     CREATE OR REPLACE FUNCTION iam_sync_leadership_slot_from_membership()
     RETURNS trigger AS $body$
     BEGIN
+        -- Lock both the old and new leadership positions in a stable order.
+        -- This serializes acquisitions and releases, including bulk ORM updates.
+        IF TG_OP = 'UPDATE' THEN
+            PERFORM 1
+              FROM iam_organizationalposition
+             WHERE id IN (OLD.position_id, NEW.position_id)
+               AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+             ORDER BY id
+             FOR UPDATE;
+        ELSE
+            PERFORM 1
+              FROM iam_organizationalposition
+             WHERE id = NEW.position_id
+               AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+             FOR UPDATE;
+        END IF;
+
         IF NEW.status = 'ACTIVE'
            AND EXISTS (SELECT 1 FROM accounts_user WHERE id = NEW.user_id AND is_active = TRUE)
            AND EXISTS (
@@ -44,12 +61,6 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
                  AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
            )
         THEN
-            -- Serialize all attempts to acquire this position before the unique
-            -- slot is assigned (including writes that bypass Django model save()).
-            PERFORM 1
-              FROM iam_organizationalposition
-             WHERE id = NEW.position_id
-             FOR UPDATE;
             NEW.leadership_position_slot_id := NEW.position_id;
         ELSE
             NEW.leadership_position_slot_id := NULL;
@@ -72,17 +83,15 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
     BEGIN
         -- Lock the leadership position before checking whether its slot is free.
         -- This serializes concurrent account reactivations and membership writes.
-        IF NEW.is_active = TRUE THEN
-            SELECT membership.position_id
-              INTO leadership_position_id
-              FROM iam_committeemembership AS membership
-              JOIN iam_organizationalposition AS position
-                ON position.id = membership.position_id
-             WHERE membership.user_id = NEW.id
-               AND membership.status = 'ACTIVE'
-               AND position.code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
-             FOR UPDATE OF position;
-        END IF;
+        SELECT membership.position_id
+          INTO leadership_position_id
+          FROM iam_committeemembership AS membership
+          JOIN iam_organizationalposition AS position
+            ON position.id = membership.position_id
+         WHERE membership.user_id = NEW.id
+           AND membership.status = 'ACTIVE'
+           AND position.code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+         FOR UPDATE OF position;
 
         UPDATE iam_committeemembership
            SET leadership_position_slot_id = CASE
