@@ -10,8 +10,14 @@ def get_user_iam_context(user):
         return None, frozenset()
 
     if user.is_platform_super_admin:
-        # Platform Super Admin is intentionally not a committee identity.
-        return None, frozenset()
+        # Platform-level authority is independent of committee membership.
+        # The canonical policy resolver still enforces hard-denied invariants.
+        permissions = resolve_permissions(
+            is_authenticated=True,
+            is_active=True,
+            is_platform_super_admin=True,
+        )
+        return None, permissions
 
     membership = (
         CommitteeMembership.objects.filter(user_id=user.pk)
@@ -57,6 +63,8 @@ def get_user_iam_context(user):
 
 def has_iam_permission(user, permission_code, *, require_active_membership=True):
     membership, permissions = get_user_iam_context(user)
+    if getattr(user, "is_platform_super_admin", False):
+        return permission_code in permissions
     if require_active_membership:
         if membership is None or not membership.is_access_active:
             return False
