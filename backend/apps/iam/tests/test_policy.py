@@ -54,6 +54,15 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
 
+    def test_deputy_baseline_does_not_auto_inherit_catalog_additions(self):
+        permissions = ROLE_BASELINES["DEPUTY_ADMIN"]
+        self.assertNotIn("members.records.archive", permissions)
+        self.assertNotIn("trainers.records.archive", permissions)
+        self.assertNotIn("surveys.responses.export", permissions)
+        self.assertNotIn("foundation.references.manage", permissions)
+        self.assertIn("iam.roles.view", permissions)
+        self.assertIn("iam.permissions.view", permissions)
+
     def test_member_gets_approved_self_service_and_survey_baseline(self):
         permissions = self.resolve(roles=("MEMBER",))
         expected = {
