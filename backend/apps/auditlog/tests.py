@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.test import TestCase
 
 from apps.auditlog.models import AuditEvent
@@ -53,10 +53,10 @@ class AuditEventTests(TestCase):
 
     def test_database_trigger_rejects_raw_sql_mutation(self):
         event = record_event(event_code="iam.account.reset", actor=self.actor)
+        # A raw SQL path must not bypass the append-only database invariant.
+        from django.db import connection
         with self.assertRaises(DatabaseError):
-            with self.assertRaises(Exception):
-                # A raw SQL path must not bypass the append-only database invariant.
-                from django.db import connection
+            with transaction.atomic():
                 with connection.cursor() as cursor:
                     cursor.execute(
                         "UPDATE auditlog_auditevent SET event_code = %s WHERE id = %s",
