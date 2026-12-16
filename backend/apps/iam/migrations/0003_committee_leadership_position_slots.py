@@ -31,60 +31,65 @@ def populate_leadership_slots(apps, schema_editor):
         membership.save(update_fields=["leadership_position_slot"])
 
 
-CREATE_LEADERSHIP_SYNC_TRIGGERS = """
-CREATE OR REPLACE FUNCTION iam_sync_leadership_slot_from_membership()
-RETURNS trigger AS $
-BEGIN
-    IF NEW.status = 'ACTIVE'
-       AND EXISTS (SELECT 1 FROM accounts_user WHERE id = NEW.user_id AND is_active = TRUE)
-       AND EXISTS (
-           SELECT 1 FROM iam_organizationalposition
-           WHERE id = NEW.position_id
-             AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
-       )
-    THEN
-        NEW.leadership_position_slot_id := NEW.position_id;
-    ELSE
-        NEW.leadership_position_slot_id := NULL;
-    END IF;
-    RETURN NEW;
-END;
-$ LANGUAGE plpgsql;
+CREATE_LEADERSHIP_SYNC_TRIGGERS = [
+    """
+    CREATE OR REPLACE FUNCTION iam_sync_leadership_slot_from_membership()
+    RETURNS trigger AS $body$
+    BEGIN
+        IF NEW.status = 'ACTIVE'
+           AND EXISTS (SELECT 1 FROM accounts_user WHERE id = NEW.user_id AND is_active = TRUE)
+           AND EXISTS (
+               SELECT 1 FROM iam_organizationalposition
+               WHERE id = NEW.position_id
+                 AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+           )
+        THEN
+            NEW.leadership_position_slot_id := NEW.position_id;
+        ELSE
+            NEW.leadership_position_slot_id := NULL;
+        END IF;
+        RETURN NEW;
+    END;
+    $body$ LANGUAGE plpgsql
+    """,
+    """
+    CREATE TRIGGER iam_membership_leadership_slot_sync
+    BEFORE INSERT OR UPDATE OF user_id, position_id, status
+    ON iam_committeemembership
+    FOR EACH ROW EXECUTE FUNCTION iam_sync_leadership_slot_from_membership()
+    """,
+    """
+    CREATE OR REPLACE FUNCTION iam_release_or_restore_user_leadership_slot()
+    RETURNS trigger AS $body$
+    BEGIN
+        UPDATE iam_committeemembership
+           SET leadership_position_slot_id = CASE
+               WHEN NEW.is_active = TRUE AND status = 'ACTIVE'
+                AND position_id IN (
+                    SELECT id FROM iam_organizationalposition
+                    WHERE code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+                )
+               THEN position_id ELSE NULL END
+         WHERE user_id = NEW.id;
+        RETURN NEW;
+    END;
+    $body$ LANGUAGE plpgsql
+    """,
+    """
+    CREATE TRIGGER iam_account_leadership_slot_sync
+    AFTER UPDATE OF is_active ON accounts_user
+    FOR EACH ROW
+    WHEN (OLD.is_active IS DISTINCT FROM NEW.is_active)
+    EXECUTE FUNCTION iam_release_or_restore_user_leadership_slot()
+    """,
+]
 
-CREATE TRIGGER iam_membership_leadership_slot_sync
-BEFORE INSERT OR UPDATE OF user_id, position_id, status
-ON iam_committeemembership
-FOR EACH ROW EXECUTE FUNCTION iam_sync_leadership_slot_from_membership();
-
-CREATE OR REPLACE FUNCTION iam_release_or_restore_user_leadership_slot()
-RETURNS trigger AS $
-BEGIN
-    UPDATE iam_committeemembership
-       SET leadership_position_slot_id = CASE
-           WHEN NEW.is_active = TRUE AND status = 'ACTIVE'
-            AND position_id IN (
-                SELECT id FROM iam_organizationalposition
-                WHERE code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
-            )
-           THEN position_id ELSE NULL END
-     WHERE user_id = NEW.id;
-    RETURN NEW;
-END;
-$ LANGUAGE plpgsql;
-
-CREATE TRIGGER iam_account_leadership_slot_sync
-AFTER UPDATE OF is_active ON accounts_user
-FOR EACH ROW
-WHEN (OLD.is_active IS DISTINCT FROM NEW.is_active)
-EXECUTE FUNCTION iam_release_or_restore_user_leadership_slot();
-"""
-
-DROP_LEADERSHIP_SYNC_TRIGGERS = """
-DROP TRIGGER IF EXISTS iam_account_leadership_slot_sync ON accounts_user;
-DROP TRIGGER IF EXISTS iam_membership_leadership_slot_sync ON iam_committeemembership;
-DROP FUNCTION IF EXISTS iam_release_or_restore_user_leadership_slot();
-DROP FUNCTION IF EXISTS iam_sync_leadership_slot_from_membership();
-"""
+DROP_LEADERSHIP_SYNC_TRIGGERS = [
+    "DROP TRIGGER IF EXISTS iam_account_leadership_slot_sync ON accounts_user",
+    "DROP TRIGGER IF EXISTS iam_membership_leadership_slot_sync ON iam_committeemembership",
+    "DROP FUNCTION IF EXISTS iam_release_or_restore_user_leadership_slot()",
+    "DROP FUNCTION IF EXISTS iam_sync_leadership_slot_from_membership()",
+]
 
 
 class Migration(migrations.Migration):
