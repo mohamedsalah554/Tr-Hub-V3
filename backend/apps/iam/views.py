@@ -1,4 +1,3 @@
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -189,6 +188,12 @@ class MemberAccountActionView(APIView):
 
         if membership.user.is_platform_super_admin:
             return Response({"detail": "Platform Super Admin is outside committee account management."}, status=404)
+
+        if user_id == request.user.pk and action in {"deactivate", "reset-password", "revoke-sessions"}:
+            return Response(
+                {"detail": "Use the self-service security flow for your own account."},
+                status=400,
+            )
 
         if action == "reset-password":
             _, temporary_password = reset_user_password_with_temporary_password(
