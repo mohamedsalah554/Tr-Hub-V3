@@ -132,10 +132,11 @@ def resolve_permissions(
 ):
     """Return effective permission codes for one account.
 
-    grants items are mappings with: code, effect ('ALLOW'/'DENY'), optional
-    expires_at and revoked_at. Only MEMBER grants are accepted as ordinary
-    exceptions; ADMIN may receive the separately restricted reports.export
-    grant. Super Admin is deliberately not a committee role or bypass.
+    grants items are membership-level mappings with: code, effect
+    ('ALLOW'/'DENY'), optional expires_at and revoked_at. Explicit grants may
+    add non-restricted permissions to any committee membership; reports.export
+    remains ADMIN-only and requires an explicit grant. Super Admin is
+    deliberately not a committee role or bypass.
     """
     if not is_authenticated or not is_active:
         return frozenset()
@@ -159,7 +160,7 @@ def resolve_permissions(
         validate_permission_codes([code])
         if code in NEVER_GRANTABLE:
             raise ValueError(f"Permission can never be granted: {code}")
-        if "MEMBER" in set(roles) and code in MEMBER_NON_GRANTABLE and grant.get("effect") == "ALLOW":
+        if code in MEMBER_NON_GRANTABLE and grant.get("effect") == "ALLOW":
             raise ValueError(f"Permission cannot be granted to MEMBER: {code}")
         effect = grant.get("effect")
         if effect not in {"ALLOW", "DENY"}:
@@ -171,14 +172,12 @@ def resolve_permissions(
             continue
         validated_grants.append((code, effect))
 
-    # Direct member grants are the approved exception mechanism.
-    # ADMIN has one explicit exception: per-account reports.export.
+    # Individual grants are attached to a membership, so they may add
+    # explicitly assigned operational permissions regardless of its role.
+    # Privileged actions remain restricted; reports.export is ADMIN-only.
     for code, effect in validated_grants:
-        if effect == "ALLOW":
-            if "MEMBER" in role_set:
-                if code not in MEMBER_NON_GRANTABLE:
-                    effective.add(code)
-            elif "ADMIN" in role_set and code == "reports.export":
+        if effect == "ALLOW" and code not in MEMBER_NON_GRANTABLE:
+            if code != "reports.export" or "ADMIN" in role_set:
                 effective.add(code)
 
     # Explicit DENY always wins over any role-derived or direct ALLOW.
