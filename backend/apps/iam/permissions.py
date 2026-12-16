@@ -25,13 +25,21 @@ ROLE_PERMISSIONS = ROLE_BASELINES
 
 # Compatibility export only. The canonical resolver owns grant restrictions.
 ADMIN_ONLY_RESTRICTED = frozenset({
-    code for code in PERMISSIONS
-    if code.startswith(("iam.", "foundation.security.", "auditlog."))
-}) | frozenset({
+    "iam.accounts.create",
+    "iam.accounts.update",
+    "iam.accounts.activate",
+    "iam.accounts.deactivate",
+    "iam.memberships.manage",
+    "iam.positions.assign",
+    "iam.roles.assign",
+    "iam.permissions.grant",
+    "iam.sessions.revoke_all",
+    "iam.passwords.reset",
+    "foundation.security.manage",
+    "auditlog.configuration.manage",
     "evaluation.annual_review.finalize",
     "evaluation.annual_review.reopen",
     "reports.export",
-    "surveys.responses.export",
 })
 
 
