@@ -36,7 +36,6 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertIn("iam.roles.assign", permissions)
         self.assertIn("evaluation.annual_review.finalize", permissions)
         self.assertNotIn("reports.export", permissions)
-        self.assertNotIn("auditlog.records.view", permissions)
         self.assertNotIn("auditlog.records.delete", permissions)
 
     def test_all_admin_positions_map_to_same_role_baseline(self):
@@ -91,6 +90,7 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertTrue(expected.issubset(permissions))
         self.assertNotIn("members.records.view", permissions)
         self.assertNotIn("planning.projects.view", permissions)
+        self.assertNotIn("auditlog.records.view", permissions)
 
     def test_member_allow_grant_adds_only_explicit_permission(self):
         permissions = self.resolve(
