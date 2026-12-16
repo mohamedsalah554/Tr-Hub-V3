@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -5,16 +6,43 @@ from rest_framework.views import APIView
 
 from apps.auditlog.models import AuditEvent
 from apps.iam.api_permissions import HasIAMPermission
+from apps.iam.authorization import has_iam_permission
+
+
+OPERATIONAL_EVENT_PREFIXES = (
+    "planning.",
+    "training.",
+    "surveys.",
+    "evaluation.",
+    "members.",
+    "trainers.",
+)
 
 
 class AuditEventsView(APIView):
-    """Permission-gated, read-only access to immutable audit events."""
+    """Permission-gated, read-only access to full or operational audit events."""
 
     permission_classes = [IsAuthenticated, HasIAMPermission]
-    required_permission = "auditlog.records.view"
+
+    def get_required_permission(self, request):
+        if has_iam_permission(request.user, "auditlog.records.view"):
+            return "auditlog.records.view"
+        return "auditlog.operational_events.view"
 
     def get(self, request):
+        has_full_audit_access = has_iam_permission(
+            request.user, "auditlog.records.view"
+        )
         events = AuditEvent.objects.select_related("actor").all()
+
+        # Deputy Admin receives operational activity only; authentication,
+        # account lifecycle, password, session, and IAM security events remain
+        # visible exclusively to users with the full audit permission.
+        if not has_full_audit_access:
+            operational_scope = Q()
+            for prefix in OPERATIONAL_EVENT_PREFIXES:
+                operational_scope |= Q(event_code__startswith=prefix)
+            events = events.filter(operational_scope)
 
         event_code = request.query_params.get("event_code", "").strip()
         actor = request.query_params.get("actor", "").strip()
