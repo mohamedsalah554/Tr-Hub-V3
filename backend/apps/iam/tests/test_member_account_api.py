@@ -2,6 +2,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.auditlog.models import AuditEvent
 from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
 
 
@@ -130,6 +131,11 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertTrue(payload["member"]["account_is_active"])
         self.assertTrue(payload["member"]["membership_status"] == "ACTIVE")
         self.assertEqual(response["Cache-Control"], "no-store, private")
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.created",
+            actor=self.admin,
+            target_type="account",
+        ).exists())
 
         created = User.objects.get(username="new.member")
         self.assertTrue(created.must_change_password)
@@ -192,6 +198,11 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertTrue(target.must_change_password)
         self.assertTrue(target.check_password(payload["temporary_password"]))
         self.assertEqual(target.session_version, old_version + 1)
+        event = AuditEvent.objects.get(
+            event_code="iam.account.password_reset", target_id=str(target.pk)
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertNotIn("temporary_password", event.metadata)
 
     def test_member_cannot_reset_another_members_password(self):
         self._as(self.member)
@@ -262,6 +273,27 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertIsNone(membership.ended_at)
         self.assertEqual(target.session_version, old_version + 2)
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.deactivated", target_id=str(target.pk), actor=second_admin
+        ).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.activated", target_id=str(target.pk), actor=second_admin
+        ).exists())
+
+    def test_admin_can_revoke_member_sessions_and_audit_it(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/revoke-sessions/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        target.refresh_from_db()
+        self.assertEqual(target.session_version, 2)
+        event = AuditEvent.objects.get(
+            event_code="iam.account.sessions_revoked", target_id=str(target.pk)
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertNotIn("password", str(event.metadata).lower())
 
     def test_only_admin_can_view_assignable_positions(self):
         self._as(self.deputy)
