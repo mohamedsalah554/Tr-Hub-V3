@@ -98,6 +98,25 @@ class LeadershipPositionUniquenessTests(TestCase):
         self.assertIsNone(waiting_membership.leadership_position_slot_id)
         self.assertEqual(waiting_membership.status, CommitteeMembership.Status.ACTIVE)
 
+    def test_reactivating_membership_does_not_take_an_occupied_seat(self):
+        former_user = self.create_user("former-chair-reactivation")
+        former = CommitteeMembership.objects.create(user=former_user, position=self.chair)
+        former.status = CommitteeMembership.Status.INACTIVE
+        former.save()
+
+        current_holder = CommitteeMembership.objects.create(
+            user=self.create_user("current-chair-holder"), position=self.chair
+        )
+
+        former.status = CommitteeMembership.Status.ACTIVE
+        former.save()
+        former.refresh_from_db()
+        current_holder.refresh_from_db()
+
+        self.assertEqual(former.status, CommitteeMembership.Status.ACTIVE)
+        self.assertIsNone(former.leadership_position_slot_id)
+        self.assertEqual(current_holder.leadership_position_slot_id, self.chair.pk)
+
     def test_queryset_membership_status_update_releases_the_seat(self):
         former = CommitteeMembership.objects.create(
             user=self.create_user("bulk-former-chair"), position=self.chair
