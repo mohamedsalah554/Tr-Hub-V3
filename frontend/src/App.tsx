@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { useTheme } from './theme/ThemeProvider'
 
 type Language = 'ar' | 'en'
 type User = { id: number; username: string; display_name: string; is_platform_super_admin: boolean }
@@ -40,7 +41,11 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const { theme, toggleTheme } = useTheme()
   const t = copy[language]
+  const themeLabel = theme === 'dark'
+    ? (language === 'ar' ? 'الوضع الفاتح' : 'Light mode')
+    : (language === 'ar' ? 'الوضع الداكن' : 'Dark mode')
 
   useEffect(() => {
     let active = true
@@ -108,7 +113,20 @@ export default function App() {
           <span className="brand-mark">TR</span>
           <span><strong>TR HUB</strong><small>TRAINING & DEVELOPMENT</small></span>
         </a>
-        <button className="language-button" onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}>{t.language}</button>
+        <div className="topbar-actions">
+          <button
+            className="theme-button"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={themeLabel}
+            aria-pressed={theme === 'dark'}
+            title={themeLabel}
+          >
+            <span aria-hidden="true">{theme === 'dark' ? '☼' : '◐'}</span>
+            {themeLabel}
+          </button>
+          <button className="language-button" type="button" onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}>{t.language}</button>
+        </div>
       </header>
 
       {loading ? <section className="auth-loading" aria-live="polite">{language === 'ar' ? 'جارٍ التحقق من جلسة الدخول...' : 'Checking your session...'}</section> : !user ? (
