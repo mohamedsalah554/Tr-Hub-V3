@@ -60,6 +60,12 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
                WHERE id = NEW.position_id
                  AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
            )
+           AND NOT EXISTS (
+               SELECT 1
+                 FROM iam_committeemembership AS other_membership
+                WHERE other_membership.leadership_position_slot_id = NEW.position_id
+                  AND other_membership.user_id <> NEW.user_id
+           )
         THEN
             NEW.leadership_position_slot_id := NEW.position_id;
         ELSE
