@@ -40,9 +40,10 @@ MEMBER_NON_GRANTABLE = frozenset({
 
 
 def _admin_baseline():
-    # General ADMIN baseline includes privileged committee administration.
-    # General report export is intentionally never inherited.
-    return frozenset(PERMISSIONS) - NEVER_GRANTABLE - {"reports.export"}
+    # ADMIN manages committee operations, but does not control platform
+    # security configuration. Report export remains explicit-grant only.
+    platform_only = {"foundation.security.manage", "auditlog.configuration.manage"}
+    return frozenset(PERMISSIONS) - NEVER_GRANTABLE - platform_only - {"reports.export"}
 
 
 def _deputy_admin_baseline():
