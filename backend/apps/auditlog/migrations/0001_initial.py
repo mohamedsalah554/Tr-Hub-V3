@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
                 ("user_agent", models.CharField(blank=True, max_length=512)),
                 ("request_id", models.CharField(blank=True, db_index=True, max_length=64)),
                 ("metadata", models.JSONField(blank=True, default=dict)),
-                ("actor", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="audit_events", to=settings.AUTH_USER_MODEL)),
+                ("actor", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name="audit_events", to=settings.AUTH_USER_MODEL)),
             ],
             options={"ordering": ["-occurred_at", "-pk"]},
         ),
