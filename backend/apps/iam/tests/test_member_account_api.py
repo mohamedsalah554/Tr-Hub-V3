@@ -263,13 +263,25 @@ class MemberAccountManagementAPITests(TestCase):
         second_admin.refresh_from_db()
         self.assertTrue(second_admin.is_active)
 
-    def test_only_platform_super_admin_can_deactivate_an_admin_account(self):
+    def test_platform_super_admin_can_manage_admin_but_last_active_admin_is_protected(self):
         super_admin = User.objects.create_user(
             username="platform.root",
             password="Strong-root-password-2026!",
             is_platform_super_admin=True,
         )
         self._as(super_admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 409)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         response = self.client.post(
             f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
         )
