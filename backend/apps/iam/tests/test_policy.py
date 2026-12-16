@@ -45,6 +45,8 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertIn("planning.projects.manage", permissions)
         self.assertIn("training.programs.manage", permissions)
         self.assertIn("auditlog.operational_events.view", permissions)
+        self.assertIn("iam.roles.view", permissions)
+        self.assertIn("iam.permissions.view", permissions)
         self.assertNotIn("iam.roles.assign", permissions)
         self.assertNotIn("iam.permissions.grant", permissions)
         self.assertNotIn("foundation.security.manage", permissions)
@@ -52,10 +54,20 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
 
-    def test_member_has_no_module_wide_permissions_by_default(self):
+    def test_member_gets_approved_self_service_and_survey_baseline(self):
         permissions = self.resolve(roles=("MEMBER",))
-        self.assertIn("members.profile.view_own", permissions)
-        self.assertNotIn("surveys.responses.submit", permissions)
+        expected = {
+            "iam.access.view_own",
+            "iam.passwords.change_own",
+            "members.profile.view_own",
+            "members.profile.update_own",
+            "surveys.forms.view",
+            "surveys.responses.submit",
+            "surveys.responses.view_own",
+            "evaluation.assignments.view",
+            "evaluation.responses.submit_assigned",
+        }
+        self.assertTrue(expected.issubset(permissions))
         self.assertNotIn("members.records.view", permissions)
         self.assertNotIn("planning.projects.view", permissions)
 
@@ -137,5 +149,56 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertFalse(
             has_permission(
                 "members.records.view", permissions=permissions, scope_allowed=False
+            )
+        )
+
+
+class PermissionEngineParityTests(SimpleTestCase):
+    def test_legacy_facade_and_canonical_engine_return_same_role_baselines(self):
+        from apps.iam.permissions import ROLE_PERMISSIONS as LEGACY_ROLE_PERMISSIONS
+
+        for role, expected in LEGACY_ROLE_PERMISSIONS.items():
+            with self.subTest(role=role):
+                actual = resolve_permissions(
+                    is_authenticated=True,
+                    is_active=True,
+                    membership_status="ACTIVE",
+                    roles=(role,),
+                    grants=(),
+                )
+                self.assertEqual(actual, expected)
+
+    def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        self.assertFalse(
+            legacy_has_permission(
+                "foundation.settings.manage",
+                roles=("ADMIN",),
+                is_platform_super_admin=True,
+            )
+        )
+
+    def test_explicit_report_export_requires_admin_approval_in_both_apis(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        canonical = self.resolve(roles=("ADMIN",))
+        self.assertNotIn("reports.export", canonical)
+        self.assertTrue(
+            legacy_has_permission(
+                "reports.export",
+                roles=("ADMIN",),
+                explicitly_approved_report_export=True,
+            )
+        )
+
+    def test_legacy_facade_and_canonical_engine_honor_explicit_deny(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+
+        self.assertFalse(
+            legacy_has_permission(
+                "planning.projects.manage",
+                roles=("ADMIN",),
+                member_grants={"planning.projects.manage": "DENY"},
             )
         )
