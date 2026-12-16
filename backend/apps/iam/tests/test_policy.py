@@ -65,6 +65,13 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
 
+    def test_deputy_cannot_be_granted_full_audit_access(self):
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("DEPUTY_ADMIN",),
+                grants=[{"code": "auditlog.records.view", "effect": "ALLOW"}],
+            )
+
     def test_deputy_baseline_does_not_auto_inherit_catalog_additions(self):
         permissions = ROLE_BASELINES["DEPUTY_ADMIN"]
         self.assertNotIn("members.records.archive", permissions)
