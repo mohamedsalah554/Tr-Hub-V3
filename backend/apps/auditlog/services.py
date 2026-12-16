@@ -47,8 +47,7 @@ def record_event(*, event_code, actor=None, target_type="", target_id="", metada
     ip_address = None
     user_agent = ""
     if request is not None:
-        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        candidate_ip = forwarded_for.split(",")[0].strip() if forwarded_for else request.META.get("REMOTE_ADDR")
+        candidate_ip = request.META.get("REMOTE_ADDR")
         # GenericIPAddressField validates the value; malformed proxy headers are ignored.
         from django.core.exceptions import ValidationError
         from django.core.validators import validate_ipv46_address
