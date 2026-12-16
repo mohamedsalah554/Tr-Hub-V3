@@ -3,6 +3,11 @@
   "build": {
     "dockerfile": "Dockerfile"
   },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
   "customizations": {
     "vscode": {
       "extensions": [
@@ -11,6 +16,6 @@
       ]
     }
   },
-  "postCreateCommand": "python --version && python -m pip install --upgrade pip",
+  "postCreateCommand": "python --version && node --version && npm --version && python -m pip install --upgrade pip",
   "remoteUser": "vscode"
 }
