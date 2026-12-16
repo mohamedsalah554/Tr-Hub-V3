@@ -13,8 +13,10 @@ class LeadershipPositionUniquenessTests(TestCase):
         cls.chair = OrganizationalPosition.objects.get(code="CHAIR")
         cls.member = OrganizationalPosition.objects.get(code="MEMBER")
 
-    def create_user(self, username):
-        return get_user_model().objects.create_user(username=username, password="test-password")
+    def create_user(self, username, is_active=True):
+        return get_user_model().objects.create_user(
+            username=username, password="test-password", is_active=is_active
+        )
 
     def test_only_one_active_membership_can_hold_each_leadership_position(self):
         CommitteeMembership.objects.create(user=self.create_user("chair-one"), position=self.chair)
@@ -37,3 +39,27 @@ class LeadershipPositionUniquenessTests(TestCase):
         )
         self.assertIsNone(former.leadership_position_slot_id)
         self.assertEqual(replacement.leadership_position_slot_id, self.chair.pk)
+
+    def test_inactive_account_cannot_occupy_a_leadership_slot(self):
+        inactive_user = self.create_user("inactive-chair", is_active=False)
+        membership = CommitteeMembership.objects.create(user=inactive_user, position=self.chair)
+        self.assertIsNone(membership.leadership_position_slot_id)
+        self.assertFalse(membership.is_access_active)
+
+    def test_deactivating_account_then_saving_membership_releases_slot(self):
+        user = self.create_user("account-chair")
+        membership = CommitteeMembership.objects.create(user=user, position=self.chair)
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        membership.save(update_fields=["status"])
+        self.assertIsNone(membership.leadership_position_slot_id)
+        self.assertFalse(membership.is_access_active)
+
+    def test_reactivating_account_and_active_membership_reoccupies_slot(self):
+        user = self.create_user("reactivated-chair", is_active=False)
+        membership = CommitteeMembership.objects.create(user=user, position=self.chair)
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+        membership.save(update_fields=["status"])
+        self.assertEqual(membership.leadership_position_slot_id, self.chair.pk)
+        self.assertTrue(membership.is_access_active)
