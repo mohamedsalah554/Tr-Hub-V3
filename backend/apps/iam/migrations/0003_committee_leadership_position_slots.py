@@ -44,6 +44,12 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
                  AND code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
            )
         THEN
+            -- Serialize all attempts to acquire this position before the unique
+            -- slot is assigned (including writes that bypass Django model save()).
+            PERFORM 1
+              FROM iam_organizationalposition
+             WHERE id = NEW.position_id
+             FOR UPDATE;
             NEW.leadership_position_slot_id := NEW.position_id;
         ELSE
             NEW.leadership_position_slot_id := NULL;
@@ -61,7 +67,23 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
     """
     CREATE OR REPLACE FUNCTION iam_release_or_restore_user_leadership_slot()
     RETURNS trigger AS $body$
+    DECLARE
+        leadership_position_id bigint;
     BEGIN
+        -- Lock the leadership position before checking whether its slot is free.
+        -- This serializes concurrent account reactivations and membership writes.
+        IF NEW.is_active = TRUE THEN
+            SELECT membership.position_id
+              INTO leadership_position_id
+              FROM iam_committeemembership AS membership
+              JOIN iam_organizationalposition AS position
+                ON position.id = membership.position_id
+             WHERE membership.user_id = NEW.id
+               AND membership.status = 'ACTIVE'
+               AND position.code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+             FOR UPDATE OF position;
+        END IF;
+
         UPDATE iam_committeemembership
            SET leadership_position_slot_id = CASE
                WHEN NEW.is_active = TRUE AND status = 'ACTIVE'
