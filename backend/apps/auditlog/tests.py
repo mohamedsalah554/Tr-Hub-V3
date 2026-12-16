@@ -22,7 +22,7 @@ class AuditEventTests(TestCase):
             metadata={
                 "source": "admin_panel",
                 "temporary_password": "must-not-be-stored",
-                "nested": {"access_token": "must-not-be-stored", "count": 2},
+                "nested": {"access_token": "must-not-be-stored", "password_hash": "must-not-be-stored", "session_key": "must-not-be-stored", "count": 2},
             },
         )
         self.assertEqual(event.actor_id, self.actor.pk)
