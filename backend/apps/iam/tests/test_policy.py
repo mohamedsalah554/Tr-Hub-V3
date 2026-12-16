@@ -148,6 +148,15 @@ class PermissionResolverTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             self.resolve(roles=("SUPER_ADMIN",))
 
+    def test_hard_denied_reserved_permission_returns_false(self):
+        self.assertFalse(
+            has_permission(
+                "auditlog.records.delete",
+                permissions=frozenset(),
+                scope_allowed=True,
+            )
+        )
+
     def test_object_scope_is_required_in_addition_to_permission(self):
         permissions = frozenset({"members.records.view"})
         self.assertTrue(
