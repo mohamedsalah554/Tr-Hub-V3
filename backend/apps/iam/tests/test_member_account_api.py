@@ -114,6 +114,54 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertNotIn("password", serialized)
         self.assertNotIn("session_version", serialized)
 
+    def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
+        self._as(self.admin)
+        deactivate = self.client.post(
+            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(deactivate.status_code, 200)
+
+        deputy_response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.deputy", "position_code": "DEPUTY_CHAIR"},
+            format="json",
+        )
+        self.assertEqual(deputy_response.status_code, 201)
+        self.assertEqual(deputy_response.json()["member"]["roles"], ["DEPUTY_ADMIN"])
+
+        admin_response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.committee.admin", "position_code": "GOV_COORDINATOR"},
+            format="json",
+        )
+        self.assertEqual(admin_response.status_code, 403)
+        self.assertFalse(User.objects.filter(username="new.committee.admin").exists())
+
+    def test_platform_super_admin_can_fill_only_three_admin_positions(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
+        for username, position in [
+            ("committee.admin2", "GOV_COORDINATOR"),
+            ("committee.admin3", "DEPUTY_GOV_COORDINATOR"),
+        ]:
+            response = self.client.post(
+                "/api/iam/accounts/",
+                {"username": username, "position_code": position},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 201)
+        extra = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "committee.admin4", "position_code": "CHAIR"},
+            format="json",
+        )
+        self.assertEqual(extra.status_code, 409)
+        self.assertFalse(User.objects.filter(username="committee.admin4").exists())
+
     def test_admin_creates_account_membership_and_position_mapped_role_atomically(self):
         self._as(self.admin)
         response = self.client.post(
@@ -201,36 +249,45 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_admin_deactivation_preserves_an_active_admin_and_blocks_self_lockout(self):
+    def test_admin_cannot_manage_another_admin_account(self):
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         self._as(self.admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+        second_admin.refresh_from_db()
+        self.assertTrue(second_admin.is_active)
+
+    def test_platform_super_admin_can_manage_admin_but_last_active_admin_is_protected(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
         response = self.client.post(
             f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 409)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
 
         second_admin = User.objects.create_user(
             username="committee.admin2",
             password="Strong-admin-password-2026!",
         )
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
-        self._as(second_admin)
-
         response = self.client.post(
             f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
         )
         self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
-        second_admin.refresh_from_db()
         self.assertFalse(self.admin.is_active)
-        self.assertTrue(second_admin.is_active)
-
-        # The remaining active administrator cannot deactivate their own account.
-        response = self.client.post(
-            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
-        )
-        self.assertEqual(response.status_code, 400)
-        second_admin.refresh_from_db()
-        self.assertTrue(second_admin.is_active)
 
     def test_deactivation_and_reactivation_update_membership_and_revoke_sessions(self):
         second_admin = User.objects.create_user(
