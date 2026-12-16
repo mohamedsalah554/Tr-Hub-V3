@@ -6,12 +6,7 @@ checks at the API/object-permission layer.
 """
 from datetime import datetime, timezone
 
-from apps.iam.catalog import (
-    ADMIN_ONLY_RESTRICTED,
-    NEVER_GRANTABLE,
-    PERMISSIONS,
-    validate_permission_codes,
-)
+from apps.iam.catalog import NEVER_GRANTABLE, PERMISSIONS, validate_permission_codes
 
 ACTIVE_MEMBERSHIP_STATUSES = frozenset({"ACTIVE"})
 SELF_SERVICE_PERMISSIONS = frozenset({
@@ -22,14 +17,25 @@ SELF_SERVICE_PERMISSIONS = frozenset({
 })
 DEPUTY_AUDIT_PERMISSIONS = frozenset({"auditlog.operational_events.view"})
 
-MEMBER_NON_GRANTABLE = frozenset(
-    code for code in PERMISSIONS
-    if code.startswith(("iam.", "foundation.security.", "auditlog."))
-) | frozenset({
-    "reports.export",
-    "surveys.responses.export",
+# Preserve the exact approved compatibility restriction set. Do not infer
+# additional restrictions from module prefixes or sensitivity flags: those
+# would silently change the approved member-specific grant policy.
+MEMBER_NON_GRANTABLE = frozenset({
+    "iam.accounts.create",
+    "iam.accounts.update",
+    "iam.accounts.activate",
+    "iam.accounts.deactivate",
+    "iam.memberships.manage",
+    "iam.positions.assign",
+    "iam.roles.assign",
+    "iam.permissions.grant",
+    "iam.sessions.revoke_all",
+    "iam.passwords.reset",
+    "foundation.security.manage",
+    "auditlog.configuration.manage",
     "evaluation.annual_review.finalize",
     "evaluation.annual_review.reopen",
+    "reports.export",
 })
 
 
