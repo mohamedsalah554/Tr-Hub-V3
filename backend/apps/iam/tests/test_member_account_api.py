@@ -64,15 +64,30 @@ class MemberAccountManagementAPITests(TestCase):
         response = self.client.get("/api/iam/accounts/")
         self.assertIn(response.status_code, (401, 403))
 
-    def test_platform_super_admin_is_not_implicitly_a_committee_admin(self):
+    def test_platform_super_admin_has_platform_control_without_committee_membership(self):
         super_admin = User.objects.create_user(
             username="platform.root",
             password="Strong-root-password-2026!",
             is_platform_super_admin=True,
         )
+        self.assertFalse(CommitteeMembership.objects.filter(user=super_admin).exists())
         self._as(super_admin)
-        response = self.client.get("/api/iam/accounts/")
-        self.assertEqual(response.status_code, 403)
+
+        listing = self.client.get("/api/iam/accounts/")
+        self.assertEqual(listing.status_code, 200)
+        positions = self.client.get("/api/iam/positions/")
+        self.assertEqual(positions.status_code, 200)
+
+        creation = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "root.created.member", "position_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(creation.status_code, 201)
+        created = User.objects.get(username="root.created.member")
+        self.assertFalse(created.is_platform_super_admin)
+        self.assertTrue(CommitteeMembership.objects.filter(user=created).exists())
+        self.assertFalse(MembershipRole.objects.filter(membership__user=super_admin).exists())
 
     def test_member_cannot_list_committee_accounts(self):
         self._as(self.member)
