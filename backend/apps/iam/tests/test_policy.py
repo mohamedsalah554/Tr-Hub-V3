@@ -136,12 +136,14 @@ class PermissionResolverTests(SimpleTestCase):
                 )
                 self.assertIn(code, permissions)
 
-    def test_deputy_does_not_receive_member_specific_grants(self):
+    def test_deputy_receives_explicit_membership_grant_for_operational_permission(self):
         permissions = self.resolve(
             roles=("DEPUTY_ADMIN",),
             grants=[{"code": "members.records.archive", "effect": "ALLOW"}],
         )
-        self.assertNotIn("members.records.archive", permissions)
+        self.assertIn("members.records.archive", permissions)
+        self.assertNotIn("iam.roles.assign", permissions)
+        self.assertNotIn("reports.export", permissions)
 
     def test_member_cannot_grant_privileged_or_report_export_permissions(self):
         for code in ("iam.roles.assign", "iam.permissions.grant", "reports.export"):
@@ -228,47 +230,65 @@ class PermissionEngineParityTests(SimpleTestCase):
                         ),
                     )
 
-    def test_member_allow_grant_parity_covers_every_catalog_permission(self):
+    def test_membership_allow_grant_parity_covers_every_role_and_permission(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
         from apps.iam.policy import has_permission as canonical_has_permission
         from apps.iam.catalog import permission_codes
 
-        for code in permission_codes():
-            with self.subTest(permission=code):
-                legacy = legacy_has_permission(
-                    code, roles=("MEMBER",), member_grants={code: "ALLOW"}
-                )
-                try:
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
+                    explicit_report = role == "ADMIN" and code == "reports.export"
+                    legacy = legacy_has_permission(
+                        code,
+                        roles=(role,),
+                        member_grants={code: "ALLOW"},
+                        explicitly_approved_report_export=explicit_report,
+                    )
+                    try:
+                        effective = self.resolve(
+                            roles=(role,),
+                            grants=[{"code": code, "effect": "ALLOW"}],
+                        )
+                        canonical = canonical_has_permission(
+                            code, permissions=effective, scope_allowed=True
+                        )
+                    except ValueError:
+                        canonical = False
+                    self.assertEqual(legacy, canonical)
+
+    def test_membership_deny_grant_parity_covers_every_role_and_permission(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+        from apps.iam.policy import has_permission as canonical_has_permission
+        from apps.iam.catalog import permission_codes
+
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
                     effective = self.resolve(
-                        roles=("MEMBER",),
-                        grants=[{"code": code, "effect": "ALLOW"}],
+                        roles=(role,),
+                        grants=[{"code": code, "effect": "DENY"}],
                     )
-                    canonical = canonical_has_permission(
-                        code, permissions=effective, scope_allowed=True
+                    self.assertEqual(
+                        legacy_has_permission(
+                            code, roles=(role,), member_grants={code: "DENY"}
+                        ),
+                        canonical_has_permission(
+                            code, permissions=effective, scope_allowed=True
+                        ),
                     )
-                except ValueError:
-                    canonical = False
-                self.assertEqual(legacy, canonical)
 
-    def test_member_deny_grant_parity_covers_every_catalog_permission(self):
+    def test_report_export_member_grant_alone_is_not_approval(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
-        from apps.iam.policy import has_permission as canonical_has_permission
-        from apps.iam.catalog import permission_codes
 
-        for code in permission_codes():
-            with self.subTest(permission=code):
-                effective = self.resolve(
-                    roles=("MEMBER",),
-                    grants=[{"code": code, "effect": "DENY"}],
-                )
-                self.assertEqual(
-                    legacy_has_permission(
-                        code, roles=("MEMBER",), member_grants={code: "DENY"}
-                    ),
-                    canonical_has_permission(
-                        code, permissions=effective, scope_allowed=True
-                    ),
-                )
+        self.assertFalse(
+            legacy_has_permission(
+                "reports.export",
+                roles=("ADMIN",),
+                member_grants={"reports.export": "ALLOW"},
+                explicitly_approved_report_export=False,
+            )
+        )
 
     def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
