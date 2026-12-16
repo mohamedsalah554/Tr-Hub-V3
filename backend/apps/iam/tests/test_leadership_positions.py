@@ -24,6 +24,21 @@ class LeadershipPositionUniquenessTests(TestCase):
             with transaction.atomic():
                 CommitteeMembership.objects.create(user=self.create_user("chair-two"), position=self.chair)
 
+    def test_each_of_the_four_leadership_positions_has_one_active_holder(self):
+        for index, code in enumerate(
+            ("CHAIR", "DEPUTY_CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR")
+        ):
+            with self.subTest(position=code):
+                position = OrganizationalPosition.objects.get(code=code)
+                CommitteeMembership.objects.create(
+                    user=self.create_user(f"leader-{index}-one"), position=position
+                )
+                with self.assertRaises(IntegrityError):
+                    with transaction.atomic():
+                        CommitteeMembership.objects.create(
+                            user=self.create_user(f"leader-{index}-two"), position=position
+                        )
+
     def test_multiple_active_members_can_share_member_position(self):
         first = CommitteeMembership.objects.create(user=self.create_user("member-one"), position=self.member)
         second = CommitteeMembership.objects.create(user=self.create_user("member-two"), position=self.member)
