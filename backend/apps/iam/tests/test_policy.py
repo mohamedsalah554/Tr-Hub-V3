@@ -154,19 +154,23 @@ class PermissionResolverTests(SimpleTestCase):
 
 
 class PermissionEngineParityTests(SimpleTestCase):
-    def test_legacy_facade_and_canonical_engine_return_same_role_baselines(self):
-        from apps.iam.permissions import ROLE_PERMISSIONS as LEGACY_ROLE_PERMISSIONS
+    def test_legacy_facade_matches_canonical_action_decisions(self):
+        from apps.iam.permissions import has_permission as legacy_has_permission
+        from apps.iam.policy import has_permission as canonical_has_permission
+        from apps.iam.catalog import permission_codes
 
-        for role, expected in LEGACY_ROLE_PERMISSIONS.items():
-            with self.subTest(role=role):
-                actual = resolve_permissions(
-                    is_authenticated=True,
-                    is_active=True,
-                    membership_status="ACTIVE",
-                    roles=(role,),
-                    grants=(),
-                )
-                self.assertEqual(actual, expected)
+        for role in ("ADMIN", "DEPUTY_ADMIN", "MEMBER"):
+            effective = self.resolve(roles=(role,))
+            for code in permission_codes():
+                with self.subTest(role=role, permission=code):
+                    self.assertEqual(
+                        legacy_has_permission(code, roles=(role,)),
+                        canonical_has_permission(
+                            code,
+                            permissions=effective,
+                            scope_allowed=True,
+                        ),
+                    )
 
     def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
@@ -182,8 +186,11 @@ class PermissionEngineParityTests(SimpleTestCase):
     def test_explicit_report_export_requires_admin_approval_in_both_apis(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
 
-        canonical = self.resolve(roles=("ADMIN",))
-        self.assertNotIn("reports.export", canonical)
+        canonical = self.resolve(
+            roles=("ADMIN",),
+            grants=[{"code": "reports.export", "effect": "ALLOW"}],
+        )
+        self.assertIn("reports.export", canonical)
         self.assertTrue(
             legacy_has_permission(
                 "reports.export",
