@@ -2,6 +2,7 @@ from io import StringIO
 
 from django.core.management import call_command, CommandError
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.auditlog.models import AuditEvent
@@ -40,7 +41,7 @@ class BootstrapCommitteeAdminCommandTests(TestCase):
     def test_bootstrap_cannot_be_reused_even_if_assignment_is_revoked(self):
         self.run_command()
         MembershipRole.objects.filter(membership__user=self.user).update(
-            revoked_at="2026-12-16T00:00:00Z"
+            revoked_at=timezone.now()
         )
         another = User.objects.create_user(
             username="second.chair", password="StrongPassword123!"
