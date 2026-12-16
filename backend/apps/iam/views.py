@@ -21,6 +21,8 @@ from apps.iam.models import (
 )
 
 
+ADMIN_POSITION_CODES = frozenset({"CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR"})
+
 POSITION_ROLE_MAP = {
     "CHAIR": "ADMIN",
     "DEPUTY_CHAIR": "DEPUTY_ADMIN",
@@ -116,15 +118,18 @@ class MemberAccountsView(APIView):
         if role_code is None:
             return Response({"detail": "Unknown organizational position."}, status=400)
 
-        try:
-            position = OrganizationalPosition.objects.get(
-                code=position_code, is_active=True
-            )
-            role = Role.objects.get(code=role_code, is_active=True)
-        except (OrganizationalPosition.DoesNotExist, Role.DoesNotExist):
+        is_platform_super_admin = request.user.is_platform_super_admin
+        if role_code == "ADMIN" and not is_platform_super_admin:
             return Response(
-                {"detail": "The selected position or mapped role is unavailable."},
-                status=400,
+                {"detail": "Only Platform Super Admin can appoint an ADMIN position."},
+                status=403,
+            )
+
+        try:
+            role = Role.objects.get(code=role_code, is_active=True)
+        except Role.DoesNotExist:
+            return Response(
+                {"detail": "The mapped system role is unavailable."}, status=400
             )
 
         if User.objects.filter(username=username).exists():
@@ -132,6 +137,43 @@ class MemberAccountsView(APIView):
 
         try:
             with transaction.atomic():
+                if role_code == "ADMIN":
+                    locked_admin_positions = list(
+                        OrganizationalPosition.objects.select_for_update()
+                        .filter(code__in=ADMIN_POSITION_CODES, is_active=True)
+                        .order_by("code")
+                    )
+                    if len(locked_admin_positions) != len(ADMIN_POSITION_CODES):
+                        return Response(
+                            {"detail": "The three ADMIN positions are not fully configured."},
+                            status=409,
+                        )
+                    active_admin_count = CommitteeMembership.objects.filter(
+                        status=CommitteeMembership.Status.ACTIVE,
+                        user__is_active=True,
+                        role_assignments__revoked_at__isnull=True,
+                        role_assignments__role__code="ADMIN",
+                        role_assignments__role__is_active=True,
+                    ).distinct().count()
+                    if active_admin_count >= len(ADMIN_POSITION_CODES):
+                        return Response(
+                            {"detail": "All three ADMIN positions are already occupied."},
+                            status=409,
+                        )
+
+                position = OrganizationalPosition.objects.select_for_update().get(
+                    code=position_code, is_active=True
+                )
+                if CommitteeMembership.objects.filter(
+                    position=position,
+                    status=CommitteeMembership.Status.ACTIVE,
+                    user__is_active=True,
+                ).exists():
+                    return Response(
+                        {"detail": "This organizational position already has an active holder."},
+                        status=409,
+                    )
+
                 user, temporary_password = create_member_account(username)
                 membership = CommitteeMembership.objects.create(
                     user=user,
@@ -188,6 +230,15 @@ class MemberAccountActionView(APIView):
 
         if membership.user.is_platform_super_admin:
             return Response({"detail": "Platform Super Admin is outside committee account management."}, status=404)
+
+        target_is_admin = membership.role_assignments.filter(
+            revoked_at__isnull=True, role__code="ADMIN", role__is_active=True
+        ).exists()
+        if target_is_admin and not request.user.is_platform_super_admin:
+            return Response(
+                {"detail": "Only Platform Super Admin can manage an ADMIN account."},
+                status=403,
+            )
 
         if user_id == request.user.pk and action in {"deactivate", "reset-password", "revoke-sessions"}:
             return Response(
