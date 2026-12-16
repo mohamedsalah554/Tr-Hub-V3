@@ -87,3 +87,81 @@ class BootstrapSuperAdminCommandTests(TestCase):
         )
         with self.assertRaises(CommandError):
             call_command("bootstrap_super_admin")
+
+
+
+class AuthenticationSessionFlowTests(TestCase):
+    """End-to-end session checks for the username/password API."""
+
+    def setUp(self):
+        from django.test import Client
+
+        self.client = Client(enforce_csrf_checks=True)
+        self.user = User.objects.create_user(
+            username="session.test",
+            password="A-strong-test-password-2026!",
+            is_platform_super_admin=False,
+        )
+
+    def _csrf_token(self):
+        response = self.client.get("/api/accounts/csrf/", secure=True)
+        self.assertEqual(response.status_code, 200)
+        token = response.json().get("csrfToken")
+        self.assertIsInstance(token, str)
+        self.assertGreater(len(token), 10)
+        return token
+
+    def _secure_post(self, path, data, token):
+        return self.client.post(
+            path,
+            data,
+            content_type="application/json",
+            secure=True,
+            HTTP_ORIGIN="https://localhost:5173",
+            HTTP_REFERER="https://localhost:5173/login",
+            HTTP_X_CSRFTOKEN=token,
+        )
+
+    def test_login_persists_session_and_logout_ends_it(self):
+        login_response = self._secure_post(
+            "/api/accounts/login/",
+            {"username": "session.test", "password": "A-strong-test-password-2026!"},
+            self._csrf_token(),
+        )
+        self.assertEqual(login_response.status_code, 200)
+        self.assertEqual(login_response.json()["user"]["username"], "session.test")
+
+        current_user = self.client.get("/api/accounts/me/")
+        self.assertEqual(current_user.status_code, 200)
+        self.assertEqual(current_user.json()["user"]["username"], "session.test")
+
+        logout_response = self._secure_post(
+            "/api/accounts/logout/",
+            {},
+            self._csrf_token(),
+        )
+        self.assertEqual(logout_response.status_code, 200)
+
+        after_logout = self.client.get("/api/accounts/me/")
+        self.assertIn(after_logout.status_code, (401, 403))
+
+    def test_login_rejects_request_without_csrf_token(self):
+        response = self.client.post(
+            "/api/accounts/login/",
+            {"username": "session.test", "password": "A-strong-test-password-2026!"},
+            content_type="application/json",
+            secure=True,
+            HTTP_ORIGIN="https://localhost:5173",
+            HTTP_REFERER="https://localhost:5173/login",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_login_rejects_invalid_credentials_without_creating_session(self):
+        response = self._secure_post(
+            "/api/accounts/login/",
+            {"username": "session.test", "password": "incorrect-password"},
+            self._csrf_token(),
+        )
+        self.assertEqual(response.status_code, 400)
+        current_user = self.client.get("/api/accounts/me/")
+        self.assertIn(current_user.status_code, (401, 403))
