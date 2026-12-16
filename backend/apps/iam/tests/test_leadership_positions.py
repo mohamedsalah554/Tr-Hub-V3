@@ -65,3 +65,54 @@ class LeadershipPositionUniquenessTests(TestCase):
         self.assertEqual(membership.leadership_position_slot_id, self.chair.pk)
         self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertTrue(membership.is_access_active)
+
+    def test_reactivation_succeeds_when_another_user_occupies_the_seat(self):
+        waiting_user = self.create_user("waiting-chair", is_active=False)
+        waiting_membership = CommitteeMembership.objects.create(
+            user=waiting_user, position=self.chair
+        )
+        current_holder = self.create_user("current-chair")
+        CommitteeMembership.objects.create(user=current_holder, position=self.chair)
+
+        waiting_user.is_active = True
+        waiting_user.save(update_fields=["is_active"])
+
+        waiting_user.refresh_from_db()
+        waiting_membership.refresh_from_db()
+        self.assertTrue(waiting_user.is_active)
+        self.assertIsNone(waiting_membership.leadership_position_slot_id)
+        self.assertEqual(waiting_membership.status, CommitteeMembership.Status.ACTIVE)
+
+    def test_queryset_membership_status_update_releases_the_seat(self):
+        former = CommitteeMembership.objects.create(
+            user=self.create_user("bulk-former-chair"), position=self.chair
+        )
+        CommitteeMembership.objects.filter(pk=former.pk).update(
+            status=CommitteeMembership.Status.INACTIVE
+        )
+        former.refresh_from_db()
+        replacement = CommitteeMembership.objects.create(
+            user=self.create_user("bulk-new-chair"), position=self.chair
+        )
+        self.assertIsNone(former.leadership_position_slot_id)
+        self.assertEqual(replacement.leadership_position_slot_id, self.chair.pk)
+
+    def test_queryset_position_update_releases_the_leadership_seat(self):
+        membership = CommitteeMembership.objects.create(
+            user=self.create_user("moved-chair"), position=self.chair
+        )
+        CommitteeMembership.objects.filter(pk=membership.pk).update(position=self.member)
+        membership.refresh_from_db()
+        replacement = CommitteeMembership.objects.create(
+            user=self.create_user("replacement-chair"), position=self.chair
+        )
+        self.assertIsNone(membership.leadership_position_slot_id)
+        self.assertEqual(replacement.leadership_position_slot_id, self.chair.pk)
+
+    def test_queryset_account_deactivation_releases_the_seat(self):
+        user = self.create_user("bulk-account-chair")
+        membership = CommitteeMembership.objects.create(user=user, position=self.chair)
+        get_user_model().objects.filter(pk=user.pk).update(is_active=False)
+        membership.refresh_from_db()
+        self.assertIsNone(membership.leadership_position_slot_id)
+        self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
