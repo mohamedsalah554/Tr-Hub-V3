@@ -86,12 +86,23 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
         SELECT membership.position_id
           INTO leadership_position_id
           FROM iam_committeemembership AS membership
-          JOIN iam_organizationalposition AS position
-            ON position.id = membership.position_id
          WHERE membership.user_id = NEW.id
            AND membership.status = 'ACTIVE'
-           AND position.code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
-         FOR UPDATE OF position;
+           AND EXISTS (
+               SELECT 1 FROM iam_organizationalposition AS position
+               WHERE position.id = membership.position_id
+                 AND position.code IN ('CHAIR', 'DEPUTY_CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR')
+           )
+         FOR UPDATE OF membership;
+
+        IF leadership_position_id IS NOT NULL THEN
+            -- Use the same membership-then-position lock order as the
+            -- membership trigger to avoid deadlocks with concurrent updates.
+            PERFORM 1
+              FROM iam_organizationalposition
+             WHERE id = leadership_position_id
+             FOR UPDATE;
+        END IF;
 
         UPDATE iam_committeemembership
            SET leadership_position_slot_id = CASE
