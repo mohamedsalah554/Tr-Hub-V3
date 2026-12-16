@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { useTheme } from './theme/ThemeProvider'
 
 type Language = 'ar' | 'en'
-type User = { id: number; username: string; display_name: string; is_platform_super_admin: boolean }
+type User = { id: number; username: string; display_name: string; is_platform_super_admin: boolean; must_change_password: boolean }
 
 const copy = {
   ar: {
@@ -13,6 +13,12 @@ const copy = {
     description: 'مساحة عمل موحدة لتنظيم الأعضاء والخطط والبرامج التدريبية وقياس الأداء.',
     signout: 'تسجيل الخروج', language: 'English', tagline: 'لجنة التدريب والتطوير · القليوبية',
     secure: 'دخول آمن لأعضاء اللجنة والمسؤولين المعتمدين فقط.',
+    forceTitle: 'تغيير كلمة المرور المؤقتة', forceSubtitle: 'يجب تعيين كلمة مرور جديدة قبل استخدام النظام لأول مرة.',
+    currentPassword: 'كلمة المرور الحالية', newPassword: 'كلمة المرور الجديدة', confirmPassword: 'تأكيد كلمة المرور الجديدة',
+    changePassword: 'حفظ كلمة المرور الجديدة', changingPassword: 'جارٍ حفظ كلمة المرور...',
+    passwordMismatch: 'كلمتا المرور الجديدتان غير متطابقتين.', passwordMinLength: 'يجب ألا تقل كلمة المرور عن 12 حرفاً.',
+    changePasswordFailed: 'تعذر تغيير كلمة المرور. راجع البيانات وحاول مرة أخرى.',
+    passwordHint: 'استخدم 12 حرفاً على الأقل، ويفضل مزيجاً من الحروف والأرقام والرموز.',
   },
   en: {
     eyebrow: 'TR HUB · VERSION 3', title: 'Welcome back', subtitle: 'Sign in to the Training & Development workspace.',
@@ -22,6 +28,12 @@ const copy = {
     description: 'A unified workspace for members, plans, training programs, and performance.',
     signout: 'Sign out', language: 'العربية', tagline: 'Training & Development Committee · Qalyubia',
     secure: 'Secure access for authorized committee members only.',
+    forceTitle: 'Change your temporary password', forceSubtitle: 'Set a new password before using the system for the first time.',
+    currentPassword: 'Current password', newPassword: 'New password', confirmPassword: 'Confirm new password',
+    changePassword: 'Save new password', changingPassword: 'Saving password...',
+    passwordMismatch: 'The new passwords do not match.', passwordMinLength: 'Password must be at least 12 characters.',
+    changePasswordFailed: 'Could not change the password. Check the details and try again.',
+    passwordHint: 'Use at least 12 characters, preferably a mix of letters, numbers, and symbols.',
   },
 }
 
@@ -37,6 +49,11 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [changingPassword, setChangingPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -85,6 +102,36 @@ export default function App() {
       setError(stage === 'csrf' ? t.csrfFailed : t.loginFailed)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handlePasswordChange = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setPasswordError('')
+    if (newPassword !== confirmPassword) { setPasswordError(t.passwordMismatch); return }
+    if (newPassword.length < 12) { setPasswordError(t.passwordMinLength); return }
+    setChangingPassword(true)
+    try {
+      const csrfToken = await getCsrfToken()
+      const response = await fetch('/api/accounts/change-password/', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        const detail = Array.isArray(data.detail) ? data.detail.join(' ') : data.detail
+        throw new Error(typeof detail === 'string' ? detail : t.changePasswordFailed)
+      }
+      setUser(data.user as User)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (cause) {
+      setPasswordError(cause instanceof Error ? cause.message : t.changePasswordFailed)
+    } finally {
+      setChangingPassword(false)
     }
   }
 
@@ -147,6 +194,23 @@ export default function App() {
             {error && <p className="login-error" role="alert">{error}</p>}
             <button className="login-submit" type="submit" disabled={submitting}>{submitting ? t.submitting : t.submit}<span>←</span></button>
             <p className="login-footnote">{t.secure}</p>
+          </form>
+        </section>
+      ) : user.must_change_password ? (
+        <section className="dashboard-view password-change-view">
+          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.forceTitle}</h1><p>{t.forceSubtitle}</p></div></div>
+          <form className="login-card password-change-card" onSubmit={handlePasswordChange}>
+            <label htmlFor="current-password">{t.currentPassword}</label>
+            <input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required />
+            <label htmlFor="new-password">{t.newPassword}</label>
+            <input id="new-password" type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={event => setNewPassword(event.target.value)} required />
+            <label htmlFor="confirm-password">{t.confirmPassword}</label>
+            <input id="confirm-password" type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required />
+            <p className="password-hint">{t.passwordHint}</p>
+            {passwordError && <p className="login-error" role="alert">{passwordError}</p>}
+            <button className="login-submit" type="submit" disabled={changingPassword}>{changingPassword ? t.changingPassword : t.changePassword}<span>←</span></button>
+            {error && <p className="login-error" role="alert">{error}</p>}
+            <button className="password-logout" type="button" onClick={() => void handleLogout()} disabled={signingOut}>{t.signout}</button>
           </form>
         </section>
       ) : (
