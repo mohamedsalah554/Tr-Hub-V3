@@ -46,20 +46,22 @@ class LeadershipPositionUniquenessTests(TestCase):
         self.assertIsNone(membership.leadership_position_slot_id)
         self.assertFalse(membership.is_access_active)
 
-    def test_deactivating_account_then_saving_membership_releases_slot(self):
+    def test_deactivating_account_alone_releases_slot_automatically(self):
         user = self.create_user("account-chair")
         membership = CommitteeMembership.objects.create(user=user, position=self.chair)
         user.is_active = False
         user.save(update_fields=["is_active"])
-        membership.save(update_fields=["status"])
+        membership.refresh_from_db()
         self.assertIsNone(membership.leadership_position_slot_id)
+        self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertFalse(membership.is_access_active)
 
-    def test_reactivating_account_and_active_membership_reoccupies_slot(self):
+    def test_reactivating_account_alone_restores_slot_automatically(self):
         user = self.create_user("reactivated-chair", is_active=False)
         membership = CommitteeMembership.objects.create(user=user, position=self.chair)
         user.is_active = True
         user.save(update_fields=["is_active"])
-        membership.save(update_fields=["status"])
+        membership.refresh_from_db()
         self.assertEqual(membership.leadership_position_slot_id, self.chair.pk)
+        self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertTrue(membership.is_access_active)
