@@ -72,8 +72,12 @@ CREATE_LEADERSHIP_SYNC_TRIGGERS = [
                 -- not take that seat. New assignments and position changes
                 -- must still fail when the seat is already occupied.
                 IF TG_OP = 'UPDATE'
-                   AND OLD.status <> 'ACTIVE'
+                   AND OLD.position_id = NEW.position_id
                    AND NEW.status = 'ACTIVE'
+                   AND (
+                       OLD.status <> 'ACTIVE'
+                       OR OLD.leadership_position_slot_id IS NULL
+                   )
                 THEN
                     NEW.leadership_position_slot_id := NULL;
                 ELSE
