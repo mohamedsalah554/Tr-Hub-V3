@@ -36,6 +36,7 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertIn("iam.roles.assign", permissions)
         self.assertIn("evaluation.annual_review.finalize", permissions)
         self.assertNotIn("reports.export", permissions)
+        self.assertNotIn("auditlog.records.view", permissions)
         self.assertNotIn("auditlog.records.delete", permissions)
 
     def test_all_admin_positions_map_to_same_role_baseline(self):
@@ -121,6 +122,7 @@ class PermissionResolverTests(SimpleTestCase):
         from apps.iam.permissions import ADMIN_ONLY_RESTRICTED
 
         self.assertEqual(MEMBER_NON_GRANTABLE, ADMIN_ONLY_RESTRICTED)
+        self.assertIn("auditlog.records.view", MEMBER_NON_GRANTABLE)
 
     def test_member_can_receive_explicitly_assignable_permissions(self):
         for code in (
@@ -146,7 +148,7 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
 
     def test_member_cannot_grant_privileged_or_report_export_permissions(self):
-        for code in ("iam.roles.assign", "iam.permissions.grant", "reports.export"):
+        for code in ("iam.roles.assign", "iam.permissions.grant", "auditlog.records.view", "reports.export"):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 self.resolve(
                     roles=("MEMBER",),
