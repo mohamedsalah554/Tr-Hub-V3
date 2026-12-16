@@ -15,13 +15,15 @@ class FirstCommitteeAdminBootstrapAPITests(TestCase):
             is_platform_super_admin=True,
         )
         self.client.force_authenticate(user=self.super_admin)
-        self.admin_role = Role.objects.create(
-            code="ADMIN", name_ar="مدير", name_en="Admin", is_active=True
+        self.admin_role, _ = Role.objects.get_or_create(
+            code="ADMIN", defaults={"name_ar": "مدير", "name_en": "Admin", "is_active": True}
         )
         for code in ("CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR"):
-            OrganizationalPosition.objects.create(
-                code=code, name_ar=code, name_en=code.replace("_", " ").title(),
-                sort_order=1, is_active=True,
+            OrganizationalPosition.objects.get_or_create(
+                code=code, defaults={
+                    "name_ar": code, "name_en": code.replace("_", " ").title(),
+                    "sort_order": 1, "is_active": True,
+                }
             )
 
     def test_super_admin_can_check_bootstrap_status_and_positions(self):
