@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,10 +27,10 @@ class FirstCommitteeAdminBootstrapView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def dispatch(self, request, *args, **kwargs):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
         if not request.user.is_authenticated or not request.user.is_platform_super_admin:
-            return Response({"detail": "Platform Super Admin access is required."}, status=403)
-        return super().dispatch(request, *args, **kwargs)
+            raise PermissionDenied("Platform Super Admin access is required.")
 
     def get(self, request):
         positions = OrganizationalPosition.objects.filter(
