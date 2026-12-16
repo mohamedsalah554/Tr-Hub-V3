@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.auditlog.services import record_event
 from apps.accounts.security import (
     create_member_account,
     reset_user_password_with_temporary_password,
@@ -144,6 +145,18 @@ class MemberAccountsView(APIView):
                     role=role,
                     assigned_by=request.user,
                 )
+                record_event(
+                    event_code="iam.account.created",
+                    actor=request.user,
+                    target_type="account",
+                    target_id=user.pk,
+                    request=request,
+                    metadata={
+                        "username": user.username,
+                        "position_code": position.code,
+                        "role_code": role.code,
+                    },
+                )
         except IntegrityError:
             return Response(
                 {"detail": "The account could not be created because a related record already exists."},
@@ -199,6 +212,14 @@ class MemberAccountActionView(APIView):
             _, temporary_password = reset_user_password_with_temporary_password(
                 membership.user
             )
+            record_event(
+                event_code="iam.account.password_reset",
+                actor=request.user,
+                target_type="account",
+                target_id=membership.user_id,
+                request=request,
+                metadata={"username": membership.user.username},
+            )
             return no_store(
                 Response(
                     {
@@ -211,6 +232,14 @@ class MemberAccountActionView(APIView):
 
         if action == "revoke-sessions":
             user = revoke_all_sessions(membership.user)
+            record_event(
+                event_code="iam.account.sessions_revoked",
+                actor=request.user,
+                target_type="account",
+                target_id=user.pk,
+                request=request,
+                metadata={"username": user.username, "session_version": user.session_version},
+            )
             return Response(
                 {"user_id": user.pk, "session_version": user.session_version}
             )
@@ -253,6 +282,14 @@ class MemberAccountActionView(APIView):
                 locked_membership.status = CommitteeMembership.Status.INACTIVE
                 locked_membership.ended_at = timezone.now()
                 locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+                record_event(
+                    event_code="iam.account.deactivated",
+                    actor=request.user,
+                    target_type="account",
+                    target_id=locked_user.pk,
+                    request=request,
+                    metadata={"username": locked_user.username},
+                )
                 return Response(
                     {
                         "user_id": user_id,
@@ -268,6 +305,14 @@ class MemberAccountActionView(APIView):
             locked_membership.status = CommitteeMembership.Status.ACTIVE
             locked_membership.ended_at = None
             locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+            record_event(
+                event_code="iam.account.activated",
+                actor=request.user,
+                target_type="account",
+                target_id=locked_user.pk,
+                request=request,
+                metadata={"username": locked_user.username},
+            )
             return Response(
                 {
                     "user_id": user_id,
