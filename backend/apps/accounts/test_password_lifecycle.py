@@ -1,4 +1,4 @@
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from apps.accounts.models import User
 from apps.accounts.security import (
@@ -9,6 +9,13 @@ from apps.accounts.security import (
 )
 
 
+@override_settings(
+    REST_FRAMEWORK={
+        "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+        "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+        "DEFAULT_THROTTLE_RATES": {"anon": "1000/hour"},
+    }
+)
 class TemporaryPasswordLifecycleTests(TestCase):
     PASSWORD = "Original-strong-password-2026!"
 
