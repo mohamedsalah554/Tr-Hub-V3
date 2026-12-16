@@ -160,8 +160,12 @@ def resolve_permissions(
         validate_permission_codes([code])
         if code in NEVER_GRANTABLE:
             raise ValueError(f"Permission can never be granted: {code}")
-        if code in MEMBER_NON_GRANTABLE and grant.get("effect") == "ALLOW":
-            raise ValueError(f"Permission cannot be granted to MEMBER: {code}")
+        if (
+            code in MEMBER_NON_GRANTABLE
+            and grant.get("effect") == "ALLOW"
+            and not (code == "reports.export" and "ADMIN" in set(roles))
+        ):
+            raise ValueError(f"Permission cannot be granted by this membership: {code}")
         effect = grant.get("effect")
         if effect not in {"ALLOW", "DENY"}:
             raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
