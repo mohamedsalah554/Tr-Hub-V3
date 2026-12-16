@@ -3,7 +3,7 @@ from django.test import TestCase
 from rest_framework.throttling import AnonRateThrottle
 
 # Shared anonymous IPs in the test runner should not exhaust the production throttle.
-AnonRateThrottle.rate = "1000/hour"
+AnonRateThrottle.THROTTLE_RATES = {**AnonRateThrottle.THROTTLE_RATES, "anon": "1000/hour"}
 
 from apps.accounts.models import User
 
