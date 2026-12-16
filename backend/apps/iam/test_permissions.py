@@ -97,12 +97,26 @@ class PermissionCatalogTests(SimpleTestCase):
             )
         )
 
-    def test_platform_super_admin_is_not_implicitly_a_committee_member(self):
-        self.assertFalse(
+    def test_platform_super_admin_has_platform_override_without_committee_role(self):
+        self.assertTrue(
             has_permission(
                 "foundation.settings.manage",
-                roles=[ADMIN],
                 is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertTrue(
+            has_permission(
+                "reports.export",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertFalse(
+            has_permission(
+                "auditlog.records.delete",
+                is_platform_super_admin=True,
+                membership_is_active=False,
             )
         )
 
