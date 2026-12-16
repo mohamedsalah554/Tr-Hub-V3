@@ -8,12 +8,10 @@ from apps.iam.models import CommitteeMembership, OrganizationalPosition
 class LeadershipPositionUniquenessTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.chair = OrganizationalPosition.objects.create(
-            code="CHAIR", name_ar="رئيس اللجنة", name_en="Committee Chair"
-        )
-        cls.member = OrganizationalPosition.objects.create(
-            code="MEMBER", name_ar="عضو", name_en="Member"
-        )
+        # The catalog migration seeds these positions; reuse them rather than
+        # creating duplicate catalog rows in the test database.
+        cls.chair = OrganizationalPosition.objects.get(code="CHAIR")
+        cls.member = OrganizationalPosition.objects.get(code="MEMBER")
 
     def create_user(self, username):
         return get_user_model().objects.create_user(username=username, password="test-password")
