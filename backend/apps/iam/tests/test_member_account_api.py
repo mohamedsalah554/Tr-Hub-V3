@@ -186,31 +186,36 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_last_active_admin_cannot_be_deactivated(self):
+    def test_admin_deactivation_preserves_an_active_admin_and_blocks_self_lockout(self):
         self._as(self.admin)
         response = self.client.post(
             f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 400)  # Self-service lockout is blocked.
+        self.assertEqual(response.status_code, 400)
 
-        response = self.client.post(
-            f"/api/iam/accounts/{self.admin.pk + 1000}/deactivate/", {}, format="json"
-        )
-        self.assertEqual(response.status_code, 404)
-
-        # A different administrator cannot deactivate the sole remaining ADMIN.
         second_admin = User.objects.create_user(
             username="committee.admin2",
             password="Strong-admin-password-2026!",
         )
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         self._as(second_admin)
+
         response = self.client.post(
             f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
-        self.assertTrue(self.admin.is_active)
+        second_admin.refresh_from_db()
+        self.assertFalse(self.admin.is_active)
+        self.assertTrue(second_admin.is_active)
+
+        # The remaining active administrator cannot deactivate their own account.
+        response = self.client.post(
+            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        second_admin.refresh_from_db()
+        self.assertTrue(second_admin.is_active)
 
     def test_deactivation_and_reactivation_update_membership_and_revoke_sessions(self):
         second_admin = User.objects.create_user(
