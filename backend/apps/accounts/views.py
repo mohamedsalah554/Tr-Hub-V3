@@ -12,6 +12,7 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.auditlog.services import record_event
 
 
 @ensure_csrf_cookie
@@ -41,6 +42,7 @@ class LoginView(APIView):
 
         login(request, user)
         request.session["accounts_session_version"] = user.session_version
+        record_event(event_code="auth.login.succeeded", actor=user, target_type="account", target_id=user.pk, request=request)
         return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
@@ -82,6 +84,8 @@ class ChangePasswordView(APIView):
             user.session_version += 1
             user.save(update_fields=["password", "must_change_password", "session_version"])
 
+        record_event(event_code="auth.password.changed", actor=user, target_type="account", target_id=user.pk, request=request)
+
         # Keep this session authenticated while invalidating every other session.
         update_session_auth_hash(request, user)
         request.session["accounts_session_version"] = user.session_version
@@ -93,7 +97,9 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        user = request.user
         logout(request)
+        record_event(event_code="auth.logout", actor=user, target_type="account", target_id=user.pk, request=request)
         return Response({"detail": "Logged out."})
 
 
