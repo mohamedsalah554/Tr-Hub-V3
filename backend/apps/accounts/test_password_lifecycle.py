@@ -70,7 +70,11 @@ class TemporaryPasswordLifecycleTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["user"]["must_change_password"])
 
-        blocked = self.client.get("/api/accounts/me/")
+        current_user = self.client.get("/api/accounts/me/")
+        self.assertEqual(current_user.status_code, 200)
+        self.assertTrue(current_user.json()["user"]["must_change_password"])
+
+        blocked = self.client.get("/api/foundation/protected-resource/")
         self.assertEqual(blocked.status_code, 403)
         self.assertEqual(blocked.json()["code"], "PASSWORD_CHANGE_REQUIRED")
 
