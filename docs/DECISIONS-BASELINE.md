@@ -79,7 +79,7 @@ The project owner approved the hybrid model on 2026-12-17.
 - Database customization must remain within the role-specific permission envelope defined by code. It must never grant a permission outside that envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability.
 - Platform Super Admin remains separately resolved and retains its approved full-catalog authority, subject to structural prohibitions. Committee Admins cannot customize Platform Super Admin permissions or platform security boundaries.
 - Every role-permission change must be authorized, validated, and recorded in Audit Log. Effective permissions must be resolved server-side; the frontend is not authoritative.
-- The existing resolver still uses `ROLE_BASELINES` only. The approved hybrid behavior is a target design, not a claim that database customization is already active.
+- The hybrid resolver now applies `ROLE_BASELINES`, code-defined role envelopes, and database-backed `RolePermission` customizations together with membership-specific grants. Backend implementation and management APIs were merged in PR #32. This is a source-code/CI status statement only; it does not claim that migrations have been applied to production.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
 
@@ -98,9 +98,9 @@ This section records the project owner's completed policy decisions. It supersed
 - Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
 - Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
 - Deputy Admin and Member cannot manage role customizations or individual grants.
-- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Individual grants require a mandatory reason and are audited when created, changed, or revoked. The API accepts optional timezone-aware `expires_at`; expired grants are ignored by authorization. No separate scheduled expiry workflow or expiry-specific audit event is included in the current scope. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
 - Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
-- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+- Role customizations do not expire automatically. A quarterly review reminder, review workflow, and review-outcome audit process are not part of the currently approved scope.
 
 ### Effective-permission precedence
 1. Authentication, account status, active membership, and other access prerequisites must pass.
@@ -112,8 +112,12 @@ This section records the project owner's completed policy decisions. It supersed
 - Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
 
 ### Implementation boundary
-These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
+The hybrid authorization resolver, role-customization APIs, individual-grant APIs, role-change API, audit integration, and related migrations are implemented in merged PRs #32 and #33 (with membership end details in PR #34). CI verifies repository code and migration consistency only. No production migration, SQL/seed mutation, RLS change, deployment, or production operation is authorized by this documentation.
 
+
+## Position-list read authorization — open implementation issue
+
+The current `GET /api/iam/positions/` endpoint is gated by `iam.positions.assign`, even though it is a read/list operation. `assign` authorizes making or changing a position assignment; `view` would authorize reading the available positions without write authority. A separate `iam.positions.view` permission has not been approved or added to the catalog. Keep the current behavior documented as an open issue; do not silently add a permission or change runtime authorization as part of this documentation reconciliation.
 
 ## Decision governance
 - Approved decisions above remain the baseline unless changed through an explicit project-owner decision.
