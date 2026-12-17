@@ -42,3 +42,25 @@
 - Excluding a feature from active scope does not authorize dropping tables, deleting records, rewriting migrations, or mutating finalized snapshots.
 - Trainer Evaluation is independent from Program Evaluation and Training Impact Measurement.
 - Survey context links require server-side reference validation and authorization.
+
+## Open decisions — explicit project-owner approval required
+
+The following items are intentionally unresolved. They are recorded here for visibility and must not be treated as approved behavior or implemented by inference.
+
+### 1. Committee membership lifecycle and rejoining
+- The current single-committee implementation models one `CommitteeMembership` row per user. This is an implementation constraint, not a final decision about the complete membership lifecycle.
+- The exact distinction and transitions between temporary suspension, administrative deactivation, and permanently ended membership remain undecided.
+- Whether a returning member reuses the existing membership or receives a new historical membership record remains undecided.
+- Required historical retention, treatment of prior role assignments and permission grants, and reactivation/rejoining rules must be defined together.
+- Until the project owner explicitly approves this lifecycle, do not add statuses, change the one-to-one relationship, introduce historical membership rows, alter constraints, or run migrations/data changes.
+
+### 2. Effective role-permission source
+- The current authorization implementation derives committee role permissions from static `ROLE_BASELINES` in `backend/apps/iam/policy.py`.
+- The `RolePermission` model exists, but its rows are not currently the active source used by permission resolution.
+- It remains undecided whether, and under what governance and validation rules, `RolePermission` should become the dynamic database-backed source of effective role permissions.
+- Until that decision is explicitly approved, preserve the current `ROLE_BASELINES` behavior. Do not switch authorization to database-driven role permissions, seed or edit role-permission rows as effective policy, or change the approved permission outcomes.
+
+## Decision governance
+- Approved decisions above remain the baseline unless changed through an explicit project-owner decision.
+- Open decisions require explicit approval before implementation or schema changes.
+- Documentation clarification does not authorize production database mutations, migrations, deployment, or changes to the approved permission policy.
