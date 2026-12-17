@@ -52,7 +52,7 @@ Exactly one active committee system role is allowed per membership at a time. A 
 - No database customization may grant permissions outside the role's code-defined envelope, override hard-coded restrictions, grant never-grantable capabilities, or alter Platform Super Admin authority.
 - Every customization must be performed by an authorized principal and recorded in Audit Log.
 - The detailed hybrid policy is approved in `docs/DECISIONS-BASELINE.md`: one role per membership; role-specific code-defined envelopes; ALLOW/DENY customization; four mandatory self-service permissions; manager authority; immediate effect; individual-grant precedence; and audit requirements. Quarterly review automation is explicitly excluded from current scope.
-- Current runtime resolution still uses `ROLE_BASELINES`; the hybrid model is approved target behavior, not a statement that `RolePermission` is already active.
+- Current runtime resolution implements the approved hybrid model: it resolves `ROLE_BASELINES`, applies code-defined role envelopes and persisted `RolePermission` customizations, then applies eligible membership-specific grants. Backend APIs and management UI are implemented; the final acceptance review adds targeted read/history/immutability regression coverage.
 
 ## 5. Provisioning and lifecycle
 
@@ -88,7 +88,7 @@ The project owner clarified the intended behavior on 2026-12-17. This section su
 ### Unchanged behavior
 Existing access checks, deactivation/reactivation permissions, session invalidation, last-ADMIN protection, and leadership-seat handling remain unchanged. This scope does not introduce automatic task reassignment or project changes.
 
-Implementation is limited to the separately approved structured end-details change. Production database operations, deployment, and PR merge remain separately gated.
+Implementation is limited to the separately approved structured end-details change. Production database operations and deployment remain separately gated.
 
 ## 6. Authorization evaluation
 
