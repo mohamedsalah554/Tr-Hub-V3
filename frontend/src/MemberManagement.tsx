@@ -1,4 +1,5 @@
 import './MemberManagement.css'
+import AccessPolicyManagement from './AccessPolicyManagement'
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 type Language = 'ar' | 'en'
@@ -456,6 +457,8 @@ export default function MemberManagement({ language }: { language: Language }) {
           })}</tbody>
         </table></div>
       )}
+
+      {access && <AccessPolicyManagement language={language} access={access} members={members} />}
     </section>
   )
 }
