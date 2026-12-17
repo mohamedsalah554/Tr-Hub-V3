@@ -339,6 +339,84 @@ class MemberAccountManagementAPITests(TestCase):
         self.admin.refresh_from_db()
         self.assertFalse(self.admin.is_active)
 
+    def test_deactivation_requires_a_valid_reason_and_other_requires_notes(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+
+        missing = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(missing.status_code, 400)
+        self.assertTrue(target.is_active)
+
+        invalid = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/",
+            {"end_reason": "UNKNOWN"},
+            format="json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        other_without_notes = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/",
+            {"end_reason": "OTHER"},
+            format="json",
+        )
+        self.assertEqual(other_without_notes.status_code, 400)
+        target.refresh_from_db()
+        self.assertTrue(target.is_active)
+
+    def test_deactivation_persists_end_details_and_audits_them(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/",
+            {
+                "end_reason": "ADMINISTRATIVE_DECISION",
+                "end_decision_number": "TR-2026-014",
+                "end_approved_by_id": self.admin.pk,
+                "end_approved_authority": "Qalyubia Committee Chair",
+                "end_notes": "Approved committee decision.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        membership = target.committee_membership
+        membership.refresh_from_db()
+        self.assertEqual(membership.end_reason, "ADMINISTRATIVE_DECISION")
+        self.assertEqual(membership.end_decision_number, "TR-2026-014")
+        self.assertEqual(membership.end_approved_by, self.admin)
+        self.assertEqual(membership.end_approved_authority, "Qalyubia Committee Chair")
+        self.assertEqual(membership.end_notes, "Approved committee decision.")
+        self.assertEqual(membership.ended_by, self.admin)
+        self.assertIsNotNone(membership.ended_at)
+
+        event = AuditEvent.objects.get(
+            event_code="iam.account.deactivated", target_id=str(target.pk)
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertEqual(event.metadata["membership_end"]["reason"], "ADMINISTRATIVE_DECISION")
+        self.assertEqual(event.metadata["membership_end"]["decision_number"], "TR-2026-014")
+
+    @patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_membership_end_details_roll_back_when_audit_write_fails(self, _record_event):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_session_version = target.session_version
+        with self.assertRaises(RuntimeError):
+            self.client.post(
+                f"/api/iam/accounts/{target.pk}/deactivate/",
+                {"end_reason": "RESIGNATION", "end_notes": "Member resignation."},
+                format="json",
+            )
+        target.refresh_from_db()
+        target.committee_membership.refresh_from_db()
+        self.assertTrue(target.is_active)
+        self.assertEqual(target.session_version, old_session_version)
+        self.assertEqual(target.committee_membership.status, CommitteeMembership.Status.ACTIVE)
+        self.assertIsNone(target.committee_membership.ended_at)
+        self.assertIsNone(target.committee_membership.end_reason)
+
     def test_deactivation_and_reactivation_update_membership_and_revoke_sessions(self):
         second_admin = User.objects.create_user(
             username="committee.admin2",
