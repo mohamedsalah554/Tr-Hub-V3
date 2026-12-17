@@ -45,6 +45,15 @@ Multiple committee system roles per membership are supported where explicitly as
 8. Inactive accounts or inactive committee memberships cannot access committee APIs, regardless of previously assigned roles.
 9. Platform Super Admin is a separate platform-level identity, not a committee membership or committee role, but has full access to all permissions in the catalog, including committee operations, IAM, platform security, and Audit Log configuration. The only exception is any structurally prohibited action, including `auditlog.records.delete`. Every privileged action remains subject to authentication, backend enforcement, and Audit Log recording.
 
+### 4.1 Hybrid role-permission model — approved 2026-12-17
+- `ROLE_BASELINES` remains the immutable code-defined security baseline and guardrail for each committee role.
+- `RolePermission` is the approved database-backed mechanism for controlled customization of role permissions; it does not replace or bypass the code-defined security boundary.
+- Effective permissions are resolved server-side from the role baseline and only those database customizations that pass the role-specific permission envelope and policy checks.
+- No database customization may grant permissions outside the role's code-defined envelope, override hard-coded restrictions, grant never-grantable capabilities, or alter Platform Super Admin authority.
+- Every customization must be performed by an authorized principal and recorded in Audit Log.
+- The exact customizable permission envelope, mandatory/non-removable permissions, add/remove semantics, authorized manager roles, and activation/session-refresh behavior remain policy details to define before implementation.
+- Current runtime resolution still uses `ROLE_BASELINES`; the hybrid model is approved target behavior, not a statement that `RolePermission` is already active.
+
 ## 5. Provisioning and lifecycle
 
 - Public registration, invitations, OTP, verification codes, and mandatory email are out of scope.
@@ -115,11 +124,11 @@ These are logical responsibilities, not a final table naming or migration commit
 - System role
 - User-role assignment
 - Permission
-- Role-permission assignment
+- Role-permission assignment, governed by the approved hybrid model: immutable code-defined role guardrails plus controlled database customizations
 - Optional direct user-permission grant (only if approved as necessary for member-specific assigned permissions)
 - Session/security event references for revocation and audit correlation
 
-The physical design must define uniqueness, foreign keys, active-state behavior, indexes, and transaction boundaries before migrations are written.
+The physical design must define uniqueness, foreign keys, active-state behavior, indexes, transaction boundaries, and the persisted semantics for controlled role customizations before migrations are written.
 
 ## 8. API capability boundaries
 
