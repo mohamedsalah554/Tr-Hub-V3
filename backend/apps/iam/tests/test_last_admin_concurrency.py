@@ -79,7 +79,7 @@ class LastAdminConcurrencyTests(TransactionTestCase):
                 client.force_authenticate(user=self.super_admin)
                 response = client.post(
                     f"/api/iam/accounts/{user_id}/deactivate/",
-                    {},
+                    {"end_reason": "RESIGNATION"},
                     format="json",
                 )
                 statuses.put(response.status_code)
