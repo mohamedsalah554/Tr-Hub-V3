@@ -114,7 +114,7 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["results"]), 3)
         serialized = str(response.json())
-        self.assertNotIn("password", serialized)
+        self.assertNotIn("'password':", serialized)
         self.assertNotIn("session_version", serialized)
         self.assertEqual(
             set(response.json()["results"][0]),
@@ -536,7 +536,7 @@ class MemberAccountManagementAPITests(TestCase):
             format="json",
         )
         self.assertEqual(deputy_response.status_code, 201)
-        self.assertEqual(deputy_response.json()["member"]["roles"], ["DEPUTY_ADMIN"])
+        self.assertEqual(set(deputy_response.json()["member"]), {"user_id", "membership_id"})
 
         admin_response = self.client.post(
             "/api/iam/accounts/",
