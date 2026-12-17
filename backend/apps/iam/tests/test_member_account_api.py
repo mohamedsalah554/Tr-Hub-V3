@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -251,6 +253,43 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self.assertEqual(event.actor, self.admin)
         self.assertNotIn("temporary_password", event.metadata)
+
+
+    @patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_password_reset_rolls_back_when_audit_write_fails(self, _record_event):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_session_version = target.session_version
+        old_password = "Strong-member-password-2026!"
+        with self.assertRaises(RuntimeError):
+            self.client.post(
+                f"/api/iam/accounts/{target.pk}/reset-password/", {}, format="json"
+            )
+        target.refresh_from_db()
+        self.assertTrue(target.check_password(old_password))
+        self.assertEqual(target.session_version, old_session_version)
+        self.assertFalse(
+            AuditEvent.objects.filter(
+                event_code="iam.account.password_reset", target_id=str(target.pk)
+            ).exists()
+        )
+
+    @patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_session_revocation_rolls_back_when_audit_write_fails(self, _record_event):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_session_version = target.session_version
+        with self.assertRaises(RuntimeError):
+            self.client.post(
+                f"/api/iam/accounts/{target.pk}/revoke-sessions/", {}, format="json"
+            )
+        target.refresh_from_db()
+        self.assertEqual(target.session_version, old_session_version)
+        self.assertFalse(
+            AuditEvent.objects.filter(
+                event_code="iam.account.sessions_revoked", target_id=str(target.pk)
+            ).exists()
+        )
 
     def test_member_cannot_reset_another_members_password(self):
         self._as(self.member)
