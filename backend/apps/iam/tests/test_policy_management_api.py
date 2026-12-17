@@ -386,3 +386,96 @@ class HybridPermissionManagementAPITests(TestCase):
         inactive_account_response = self.client.post(url, payload, format="json")
         self.assertEqual(inactive_account_response.status_code, 409)
 
+
+
+    def test_role_customization_read_access_for_admin_deputy_and_platform_super_admin(self):
+        role = Role.objects.get(code="MEMBER")
+        RolePermission.objects.create(
+            role=role,
+            permission=self._permission("planning.projects.view"),
+            effect="ALLOW",
+            reason="Visible customization for read access test.",
+            created_by=self.admin,
+            updated_by=self.admin,
+        )
+        url = "/api/iam/roles/MEMBER/permissions/"
+
+        for principal in (self.admin, self.deputy, self.super_admin):
+            with self.subTest(principal=principal.username):
+                self._as(principal)
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["role"], "MEMBER")
+                self.assertIn("planning.projects.view", response.json()["baseline"])
+                self.assertIn("planning.projects.view", response.json()["envelope"])
+                self.assertEqual(
+                    response.json()["customizations"][0]["permission_code"],
+                    "planning.projects.view",
+                )
+
+    def test_member_cannot_read_role_customizations(self):
+        self._as(self.member)
+        response = self.client.get("/api/iam/roles/MEMBER/permissions/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_membership_can_read_historical_permission_grants(self):
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        active = MembershipPermissionGrant.objects.create(
+            membership=self.member_membership,
+            permission=self._permission("planning.projects.view"),
+            effect="ALLOW",
+            reason="Grant retained for historical visibility.",
+            granted_by=self.admin,
+        )
+        previous = MembershipPermissionGrant.objects.create(
+            membership=self.member_membership,
+            permission=self._permission("planning.tasks.view_assigned"),
+            effect="DENY",
+            reason="Earlier grant retained in history.",
+            granted_by=self.admin,
+            revoked_by=self.admin,
+            revoked_at=timezone.now(),
+        )
+        self.member_membership.status = CommitteeMembership.Status.INACTIVE
+        self.member_membership.ended_at = timezone.now()
+        self.member_membership.end_reason = "RESIGNATION"
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
+
+        self._as(self.admin)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        grant_ids = {row["id"] for row in response.json()["grants"]}
+        self.assertEqual(grant_ids, {active.pk, previous.pk})
+        previous_row = next(row for row in response.json()["grants"] if row["id"] == previous.pk)
+        self.assertIsNotNone(previous_row["revoked_at"])
+
+    def test_admin_can_revoke_existing_grant_for_inactive_membership(self):
+        grant = MembershipPermissionGrant.objects.create(
+            membership=self.member_membership,
+            permission=self._permission("planning.projects.view"),
+            effect="ALLOW",
+            reason="Grant must remain revocable after membership end.",
+            granted_by=self.admin,
+        )
+        self.member_membership.status = CommitteeMembership.Status.INACTIVE
+        self.member_membership.ended_at = timezone.now()
+        self.member_membership.end_reason = "RESIGNATION"
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
+
+        self._as(self.admin)
+        response = self.client.delete(
+            f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/{grant.pk}/"
+        )
+        self.assertEqual(response.status_code, 204)
+        grant.refresh_from_db()
+        self.assertIsNotNone(grant.revoked_at)
+        self.assertEqual(grant.revoked_by, self.admin)
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.permission_grant.revoked",
+            target_id=str(grant.pk),
+            actor=self.admin,
+        ).exists())
