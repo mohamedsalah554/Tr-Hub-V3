@@ -2,7 +2,7 @@
 
 **Status:** Assessment baseline — not an acceptance sign-off  
 **Baseline branch:** `main`  
-**Baseline commit:** `f7fa20c5b67761a8d24c6e9301b5e69d54fe8969`  
+**Baseline commit:** `f67f5a63305b2b0160c435a45df76a5854d3773d`  
 **Scope:** Current Foundation, Accounts, IAM, and Audit Log implementation in TR Hub V3.
 
 This document records what is present in the repository, what is covered by existing tests, and what remains before Foundation & IAM can be accepted. It does not authorize production changes, database changes, or a change to approved authorization semantics.
@@ -11,14 +11,14 @@ This document records what is present in the repository, what is covered by exis
 
 The assessment inspected the current `main` versions of:
 
-- `backend/apps/iam/catalog.py`, `policy.py`, `authorization.py`, `api_permissions.py`, `views.py`, `access_views.py`, `bootstrap_views.py`, `models.py`, and `urls.py`.
+- `backend/apps/iam/catalog.py`, `policy.py`, `authorization.py`, `api_permissions.py`, `views.py`, `policy_views.py`, `access_views.py`, `bootstrap_views.py`, `models.py`, and `urls.py`.
 - IAM tests: policy, catalog, legacy permission facade, models, current access, member-account API, bootstrap API/command, leadership positions, and last-admin concurrency.
 - Accounts: models, views, security, middleware, URLs, authentication tests, and password lifecycle tests.
 - Foundation: settings, status endpoint, and tests.
 - Audit Log: models, views, services, and API tests.
 - Frontend application shell, login/bootstrap flows, theme provider, and frontend package scripts.
 
-CI evidence at this baseline: Main workflow run [#49998804343](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/49998804343) completed successfully for Backend and Frontend. The frontend workflow currently verifies a TypeScript/Vite production build; the package scripts do not define a dedicated frontend test command.
+CI evidence at this baseline: post-merge Main workflow run [#50031589071](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/50031589071), after PR #34, completed successfully for Backend and Frontend. Backend checks include Django checks, migration consistency, and backend tests; Frontend verifies the TypeScript/Vite production build. The frontend package scripts do not define a dedicated frontend test command.
 
 ## 2. Acceptance status summary
 
@@ -28,10 +28,11 @@ CI evidence at this baseline: Main workflow run [#49998804343](https://github.co
 | Platform Super Admin separation | Implemented and API-tested | Pass for current behavior |
 | Committee account creation/bootstrap | Implemented and API-tested | Pass for current behavior |
 | Account activate/deactivate/reset/revoke actions | Implemented; meaningful API/security tests exist | Partial pass; complete action/permission matrix |
-| Role assignment and revocation management | Data model exists; no dedicated management API route found | Not implemented for UI/API acceptance |
-| Individual permission grant/revoke management | Data model and resolver support exist; no dedicated management API route found | Not implemented for UI/API acceptance |
-| Role/permission catalog read APIs | No dedicated IAM route found | Not implemented |
-| Membership end details | Existing one-to-one membership and activate/deactivate behavior are retained; structured end fields, reason validation, API/UI capture, and migration are being added | Partial until migration consistency, API tests, audit rollback, and frontend build pass |
+| Role assignment and revocation management | `POST /api/iam/accounts/{id}/change-role/` replaces the active role, revokes prior individual grants, and audits the transition; Members Management UI exposes role change | Backend/API and current UI implemented; full role-by-role acceptance remains |
+| Role customization management | GET/PUT/DELETE role-permission APIs enforce envelopes and manager boundaries; changes are audited | Backend/API implemented; dedicated management UI remains open |
+| Individual permission grant/revoke management | GET/POST/DELETE membership-grant APIs enforce scope, reason, envelope, expiry validation, and audit events | Backend/API implemented; dedicated management UI remains open |
+| Permission catalog read APIs | Role customization GET exposes baseline, envelope, and current customizations; membership grant GET exposes that member's grants; no standalone full permission-catalog endpoint exists | Partial; decide whether a dedicated catalog endpoint is required for the UI |
+| Membership end details | Structured end fields, reason validation, API/UI capture, audit metadata, and migration are merged in PR #34 | Implemented in source and covered by CI; production migration status is unverified and not authorized |
 | Foundation configuration | Environment/settings and public status endpoint exist; no protected settings management API found | Partial |
 | Audit Log | Append-only model, scoped read API, and tests exist | Partial pass; expand invariants and access matrix |
 | Frontend shell, localization, themes | Login/bootstrap and light/dark provider exist | Partial; needs screen-level responsive/RTL/LTR acceptance |
@@ -41,14 +42,17 @@ CI evidence at this baseline: Main workflow run [#49998804343](https://github.co
 
 | Endpoint | Current behavior / permission | Existing evidence | Gap / acceptance check |
 |---|---|---|---|
-| `GET /api/iam/access/me/` | Authenticated user receives own effective access context | `test_current_access_api.py` | Test anonymous, inactive account, inactive membership, Super Admin, and no-membership cases |
+| `GET /api/iam/access/me/` | Authenticated user receives own effective access context resolved server-side, including hybrid role customizations and individual grants | `test_current_access_api.py`, `test_policy.py` | Expand end-to-end cases for inactive account/membership and all permission sources |
 | `GET /api/iam/accounts/` | `iam.accounts.view` | `test_member_account_api.py` | Verify all role combinations and inactive memberships |
 | `POST /api/iam/accounts/` | `iam.accounts.create` plus `iam.positions.assign`; role derives from position | `test_member_account_api.py` | Add a complete matrix for Admin, Deputy, Member, Super Admin and all position codes |
-| `GET /api/iam/positions/` | Currently requires `iam.positions.assign` | `test_member_account_api.py` | **Permission semantics mismatch to resolve:** read/list operation is gated by an assignment permission; decide whether a distinct view permission is needed |
+| `GET /api/iam/positions/` | Currently requires `iam.positions.assign` | `test_member_account_api.py` | Open issue: `assign` is a write capability used for a read/list endpoint. A separate `iam.positions.view` would allow read-only access, but it has not been approved or added. |
 | `POST /api/iam/accounts/{id}/activate/` | `iam.accounts.activate` | Account API / leadership tests | Add explicit role-by-role API cases, seat collision, and audit failure rollback |
 | `POST /api/iam/accounts/{id}/deactivate/` | `iam.accounts.deactivate`; requires `end_reason`, accepts optional decision/approver/authority/notes | Account API tests | Validate reason catalog, require notes for OTHER, persist actor/time, and audit all end details atomically |
 | `POST /api/iam/accounts/{id}/reset-password/` | `iam.passwords.reset` | Account API and password lifecycle tests | Add unauthorized role matrix, target inactive account, and audit failure rollback |
 | `POST /api/iam/accounts/{id}/revoke-sessions/` | `iam.sessions.revoke_all` | Account API and password lifecycle tests | Add role matrix and verify all active sessions are rejected |
+| `POST /api/iam/accounts/{id}/change-role/` | `iam.roles.assign`; replaces the active role, revokes active individual grants, and audits atomically | `test_member_account_api.py` | Complete role/position matrix and UI acceptance |
+| `GET/PUT/DELETE /api/iam/roles/{role}/permissions/` | `iam.roles.view` for read; controlled manager checks for write/delete | `test_policy_management_api.py` | Add dedicated UI and read/list response tests |
+| `GET/POST /api/iam/memberships/{id}/permission-grants/` and `DELETE .../{grant_id}/` | `iam.permissions.view` for read; `iam.permissions.grant` plus target restrictions for write/delete | `test_policy_management_api.py` | Add dedicated UI and read/list response tests |
 | `POST /api/iam/committee-admin/bootstrap/` | Platform Super Admin only | `test_bootstrap_api.py`, command tests | Verify bootstrap one-time behavior under concurrent requests |
 | `GET /api/auditlog/events/` | Full audit or limited operational events based on effective permissions | `auditlog/test_api.py` | Expand filters, malformed pagination, inactive principals, and immutable-write tests |
 | `GET /api/foundation/status/` | Public, non-sensitive application metadata | `foundation/tests.py` | Confirm intended public exposure; add response schema regression test |
@@ -71,11 +75,11 @@ Status meanings:
 | `iam.accounts.deactivate` | Account action route; last-admin protection | API-enforced; expand matrix |
 | `iam.memberships.view` | Catalog entry; account list includes membership data | No dedicated membership API |
 | `iam.memberships.manage` | Catalog entry only | No API yet; lifecycle decision needed |
-| `iam.positions.assign` | Used by account creation and positions list | API-enforced; list/read semantics need review |
-| `iam.roles.view` | Policy/catalog tests; no role catalog route | No API yet |
-| `iam.roles.assign` | Policy tests and role model; no assignment-management route | No API yet |
-| `iam.permissions.view` | Policy/catalog tests; no permission catalog route | No API yet |
-| `iam.permissions.grant` | Resolver/model support; no grant-management route | No API yet |
+| `iam.positions.assign` | Used by account creation and the positions list endpoint | API-enforced; list/read semantics remain an open mismatch |
+| `iam.roles.view` | Role customization GET endpoint returns baseline, envelope, and saved customizations | API-enforced |
+| `iam.roles.assign` | Role-change endpoint and role customization write/delete APIs enforce this authority with target-role restrictions | API-enforced; complete role matrix remains |
+| `iam.permissions.view` | Membership grant GET endpoint | API-enforced |
+| `iam.permissions.grant` | Membership grant create/replace/revoke endpoints enforce target restrictions and audit changes | API-enforced; UI remains open |
 | `iam.sessions.revoke_all` | Account action route and security tests | API-enforced |
 | `iam.passwords.reset` | Account action route and lifecycle tests | API-enforced |
 | `iam.access.view_own` | Current access route requires authentication and returns only own context | API exists; align explicit permission semantics |
@@ -166,24 +170,24 @@ The matrix describes the approved role model and the current implementation inte
 
 ## 7. Approved policy and remaining implementation gates
 
-1. **Membership end details — clarified 2026-12-17:** retain one membership row per account and the existing activate/deactivate behavior. Add structured end details, reason validation, API/UI capture, audit metadata, and migration. Do not add PENDING, historical membership rows, a new rejoin flow, or a suspension-history workflow.
-2. **Hybrid role-permission policy — approved 2026-12-17:** detailed semantics are recorded in `docs/DECISIONS-BASELINE.md`. The policy is no longer open. The current resolver still uses `ROLE_BASELINES` and does not yet apply `RolePermission`; implementation remains pending separate approval.
-3. **Position list authorization:** the read permission for viewing active positions versus `iam.positions.assign` remains an implementation/design issue to resolve without granting write authority through a read endpoint.
-4. **API and schema delivery:** role assignment, role customization, individual grant APIs, database constraints, resolver changes, tests, and UI are not claimed complete and require a separate scoped implementation/database approval.
+1. **Membership end details — implemented in PR #34:** the existing one-to-one membership and activate/deactivate behavior remain; structured end fields, validation, API/UI capture, audit metadata, and migration are merged. Production migration state remains unverified.
+2. **Hybrid role-permission model — implemented in PR #32:** the resolver applies code-defined baselines/envelopes and database-backed role customizations, with membership grants and approved precedence. APIs and backend tests are merged.
+3. **Position list authorization — open:** `GET /api/iam/positions/` currently requires `iam.positions.assign`. A read-only `iam.positions.view` permission is a possible design improvement, but no new permission or runtime change is authorized by this documentation update.
+4. **IAM frontend — open:** role-customization and individual-grant management screens are not yet implemented. Existing account and role-change UI remains available.
+5. **Acceptance testing — open:** complete role-by-role API coverage, list/read endpoint coverage, security rollback cases, and responsive/RTL/LTR UI acceptance before declaring Foundation & IAM closed.
 
 ## 8. Recommended implementation order
 
-1. Close the permission-to-endpoint mapping gaps for the existing IAM APIs, beginning with the position-list permission semantics.
-2. Add missing role-by-role API tests for account actions, including failure/rollback and session revocation.
-3. Complete structured membership end details and acceptance tests under the separately approved scope; do not expand into a different membership lifecycle. Continue other IAM work only after this change is accepted.
-4. Implement role/grant management APIs only after their policy and audit requirements are approved.
-5. Complete Foundation settings/reference/security APIs and their authorization only after their product scope is approved.
-6. Add frontend automated tests and complete RTL/LTR, theme, responsive, and accessibility acceptance.
-7. Run the full CI suite and record an explicit acceptance decision; do not label the modules accepted before all blocking items are closed.
+1. Resolve the documented position-list read-versus-assign permission decision before changing runtime authorization.
+2. Add remaining role-by-role API tests for account actions and hybrid permission management, including failure/rollback and session revocation.
+3. Build the role-customization and individual-grant management UI against the existing APIs.
+4. Complete Foundation settings/reference/security APIs only after their product scope is approved.
+5. Add a frontend test strategy and complete RTL/LTR, theme, responsive, keyboard, and accessibility acceptance.
+6. Run full CI and record an explicit acceptance decision; do not label Foundation & IAM accepted before all blocking items are closed.
 
 ## 9. Scope and safety boundary
 
-This matrix is an acceptance reference. The structured membership end-details change is authorized on a dedicated branch, including code and a migration. Applying that migration to a production database, deployment, and PR merge remain separately gated. The hybrid RolePermission target model is approved; its detailed customization policy and implementation remain pending.
+This matrix is an acceptance reference. PR #32 (hybrid resolver and APIs), PR #33 (role transitions), and PR #34 (structured membership end details) are merged. CI success and migration-consistency checks do not prove production migrations have been applied. Production migration, deployment, seed, SQL, and RLS operations remain separately gated.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
 
@@ -202,9 +206,9 @@ This section records the project owner's completed policy decisions. It supersed
 - Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
 - Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
 - Deputy Admin and Member cannot manage role customizations or individual grants.
-- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Individual grants require a mandatory reason and are audited when created, changed, or revoked. The API accepts optional timezone-aware `expires_at`; expired grants are ignored by authorization. No separate scheduled expiry workflow or expiry-specific audit event is included in the current scope. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
 - Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
-- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+- Role customizations do not expire automatically. A quarterly review reminder, review workflow, and review-outcome audit process are not part of the currently approved scope.
 
 ### Effective-permission precedence
 1. Authentication, account status, active membership, and other access prerequisites must pass.
@@ -216,4 +220,4 @@ This section records the project owner's completed policy decisions. It supersed
 - Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
 
 ### Implementation boundary
-These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
+These authorization semantics are implemented in merged Backend code: the server-side resolver applies `ROLE_BASELINES`, code-defined role envelopes, `RolePermission`, and membership-specific grants. Role-customization, individual-grant, and role-transition APIs are present with audit integration. Migrations are merged in repository history; production migration state is not verified or authorized by this document.
