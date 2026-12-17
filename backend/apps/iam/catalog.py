@@ -19,6 +19,7 @@ PERMISSIONS = {
     "iam.accounts.deactivate": ("إيقاف الحساب", "Deactivate account", True),
     "iam.memberships.view": ("عرض عضويات اللجنة", "View committee memberships", False),
     "iam.memberships.manage": ("إدارة عضويات اللجنة", "Manage committee memberships", True),
+    "iam.positions.view": ("عرض المناصب التنظيمية", "View organizational positions", False),
     "iam.positions.assign": ("تعيين المنصب التنظيمي", "Assign organizational position", True),
     "iam.roles.view": ("عرض الأدوار", "View system roles", False),
     "iam.roles.assign": ("تعيين أو سحب الأدوار", "Assign or revoke roles", True),

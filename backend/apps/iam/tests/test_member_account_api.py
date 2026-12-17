@@ -495,8 +495,18 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(event.actor, self.admin)
         self.assertNotIn("password", str(event.metadata).lower())
 
-    def test_only_admin_can_view_assignable_positions(self):
+    def test_positions_list_requires_view_permission_not_assign_permission(self):
         self._as(self.deputy)
+        response = self.client.get("/api/iam/positions/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("CHAIR", [item["code"] for item in response.json()["results"]])
+        create_response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "deputy.cannot.create", "position_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, 403)
+        self._as(self.member)
         response = self.client.get("/api/iam/positions/")
         self.assertEqual(response.status_code, 403)
         self._as(self.admin)

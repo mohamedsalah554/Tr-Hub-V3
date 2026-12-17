@@ -141,7 +141,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       const requests: Promise<Response>[] = [
         fetch('/api/iam/accounts/', { credentials: 'include' }),
       ]
-      if (currentAccess.permissions.includes('iam.positions.assign')) {
+      if (currentAccess.permissions.includes('iam.positions.view')) {
         requests.push(fetch('/api/iam/positions/', { credentials: 'include' }))
       }
       const responses = await Promise.all(requests)

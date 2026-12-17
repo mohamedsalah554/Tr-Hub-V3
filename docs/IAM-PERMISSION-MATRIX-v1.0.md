@@ -31,7 +31,7 @@ All authorization is enforced by Django on the backend. Hiding a button in React
 | Module | ADMIN | DEPUTY_ADMIN | MEMBER |
 |---|---|---|---|
 | Foundation | Full committee configuration and reference settings | View operational configuration; no platform/security configuration | No direct settings access |
-| IAM | Full committee account, membership, role, and permission administration | View committee accounts and memberships; no role/permission assignment or access-policy changes | View own account/access summary; change own password |
+| IAM | Full committee account, membership, role, and permission administration | View committee accounts, memberships, and organizational positions; no role/permission assignment or access-policy changes | View own account/access summary; change own password |
 | Members Management | Full | Operational | Assigned member records/actions only |
 | Planning & Projects | Full | Operational | Assigned plans/projects/tasks only |
 | Training Management | Full | Operational | Assigned programs, registrations, and attendance actions only |

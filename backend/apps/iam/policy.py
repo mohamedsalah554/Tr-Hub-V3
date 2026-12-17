@@ -58,6 +58,7 @@ def _deputy_admin_baseline():
         "iam.memberships.view",
         "iam.roles.view",
         "iam.permissions.view",
+        "iam.positions.view",
         "iam.access.view_own",
         "iam.passwords.change_own",
         "members.records.view",
