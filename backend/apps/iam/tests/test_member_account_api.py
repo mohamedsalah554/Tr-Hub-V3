@@ -116,6 +116,13 @@ class MemberAccountManagementAPITests(TestCase):
         serialized = str(response.json())
         self.assertNotIn("password", serialized)
         self.assertNotIn("session_version", serialized)
+        self.assertEqual(
+            set(response.json()["results"][0]),
+            {"user_id", "username", "account_is_active", "must_change_password"},
+        )
+        self.assertNotIn("position", serialized)
+        self.assertNotIn("membership_status", serialized)
+        self.assertNotIn("roles", serialized)
 
     def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
         self._as(self.admin)
@@ -130,7 +137,7 @@ class MemberAccountManagementAPITests(TestCase):
             format="json",
         )
         self.assertEqual(deputy_response.status_code, 201)
-        self.assertEqual(deputy_response.json()["member"]["roles"], ["DEPUTY_ADMIN"])
+        self.assertEqual(set(deputy_response.json()["member"]), {"user_id", "membership_id"})
 
         admin_response = self.client.post(
             "/api/iam/accounts/",
@@ -175,11 +182,13 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(response.status_code, 201)
         payload = response.json()
         self.assertTrue(payload["temporary_password"])
-        self.assertEqual(payload["member"]["username"], "new.member")
-        self.assertEqual(payload["member"]["position"]["code"], "MEMBER")
-        self.assertEqual(payload["member"]["roles"], ["MEMBER"])
-        self.assertTrue(payload["member"]["account_is_active"])
-        self.assertTrue(payload["member"]["membership_status"] == "ACTIVE")
+        self.assertEqual(set(payload["member"]), {"user_id", "membership_id"})
+        self.assertEqual(User.objects.get(username="new.member").pk, payload["member"]["user_id"])
+        self.assertTrue(CommitteeMembership.objects.filter(
+            pk=payload["member"]["membership_id"], user_id=payload["member"]["user_id"],
+            position__code="MEMBER", status="ACTIVE",
+            role_assignments__role__code="MEMBER", role_assignments__revoked_at__isnull=True,
+        ).exists())
         self.assertEqual(response["Cache-Control"], "no-store, private")
         self.assertTrue(AuditEvent.objects.filter(
             event_code="iam.account.created",

@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -85,17 +86,24 @@ class MemberAccountsView(APIView):
         }.get(request.method)
 
     def get(self, request):
-        memberships = (
-            CommitteeMembership.objects.select_related("user", "position")
-            .prefetch_related("role_assignments__role")
-            .order_by("user__username")
-        )
+        accounts = User.objects.filter(
+            committee_membership__isnull=False,
+            is_platform_super_admin=False,
+        ).order_by("username")
         query = request.query_params.get("q", "").strip()
         if query:
-            memberships = memberships.filter(user__username__icontains=query)
-        return Response(
-            {"results": [serialize_membership(item) for item in memberships]}
-        )
+            accounts = accounts.filter(username__icontains=query)
+        return Response({
+            "results": [
+                {
+                    "user_id": account.pk,
+                    "username": account.username,
+                    "account_is_active": account.is_active,
+                    "must_change_password": account.must_change_password,
+                }
+                for account in accounts
+            ]
+        })
 
     def post(self, request):
         if not has_iam_permission(request.user, "iam.positions.assign"):
@@ -216,13 +224,102 @@ class MemberAccountsView(APIView):
 
         response = Response(
             {
-                "member": serialize_membership(membership),
+                "member": {
+                    "user_id": user.pk,
+                    "membership_id": membership.pk,
+                },
                 "temporary_password": temporary_password,
                 "password_notice": "This password is shown once. Share it securely with the member.",
             },
             status=201,
         )
         return no_store(response)
+
+
+
+class MembershipPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
+class MembershipListView(APIView):
+    permission_classes = [IsAuthenticated, HasIAMPermission]
+    required_permission = "iam.memberships.view"
+    pagination_class = MembershipPagination
+
+    def get(self, request):
+        memberships = (
+            CommitteeMembership.objects.select_related("position")
+            .prefetch_related("role_assignments__role")
+            .all()
+        )
+
+        status = request.query_params.get("status")
+        if status:
+            allowed_statuses = {choice for choice, _ in CommitteeMembership.Status.choices}
+            status = status.strip().upper()
+            if status not in allowed_statuses:
+                return Response({"detail": "Invalid membership status."}, status=400)
+            memberships = memberships.filter(status=status)
+
+        position_code = request.query_params.get("position_code")
+        if position_code:
+            memberships = memberships.filter(position__code=position_code.strip().upper())
+
+        role_code = request.query_params.get("role_code")
+        if role_code:
+            if role_code.strip().upper() not in {"ADMIN", "DEPUTY_ADMIN", "MEMBER"}:
+                return Response({"detail": "Invalid role_code."}, status=400)
+            memberships = memberships.filter(
+                role_assignments__revoked_at__isnull=True,
+                role_assignments__role__is_active=True,
+                role_assignments__role__code=role_code.strip().upper(),
+            ).distinct()
+
+        user_id = request.query_params.get("user_id")
+        if user_id:
+            try:
+                user_id = int(user_id)
+            except (TypeError, ValueError):
+                return Response({"detail": "user_id must be an integer."}, status=400)
+            memberships = memberships.filter(user_id=user_id)
+
+        ordering = request.query_params.get("ordering", "-joined_at")
+        allowed_ordering = {
+            "joined_at": ("joined_at", "pk"),
+            "-joined_at": ("-joined_at", "-pk"),
+            "membership_id": ("pk",),
+            "-membership_id": ("-pk",),
+        }
+        if ordering not in allowed_ordering:
+            return Response({"detail": "Invalid ordering."}, status=400)
+        memberships = memberships.order_by(*allowed_ordering[ordering])
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(memberships, request, view=self)
+        results = []
+        for membership in page:
+            active_roles = [
+                role_code
+                for role_code in membership.role_assignments.all()
+                if role_code.revoked_at is None and role_code.role.is_active
+            ]
+            role = active_roles[0].role.code if len(active_roles) == 1 else None
+            results.append({
+                "membership_id": membership.pk,
+                "user_id": membership.user_id,
+                "position": {
+                    "code": membership.position.code,
+                    "name_ar": membership.position.name_ar,
+                    "name_en": membership.position.name_en,
+                },
+                "membership_status": membership.status,
+                "role": role,
+                "joined_at": membership.joined_at,
+                "ended_at": membership.ended_at,
+            })
+        return paginator.get_paginated_response(results)
 
 
 class MemberAccountActionView(APIView):
