@@ -255,6 +255,13 @@ def resolve_permissions(
     current_time = now or datetime.now(timezone.utc)
     validated_grants = []
     for grant in grants:
+        # Historical/revoked grants are inert and must not affect current authorization.
+        if grant.get("revoked_at") is not None:
+            continue
+        expires_at = grant.get("expires_at")
+        if expires_at is not None and expires_at <= current_time:
+            continue
+
         code = grant.get("code")
         effect = grant.get("effect")
         validate_permission_codes([code])
@@ -268,11 +275,6 @@ def resolve_permissions(
             raise ValueError(f"Permission is outside the {role} role envelope: {code}")
         if code == "reports.export" and role != "ADMIN":
             raise ValueError("Report export is restricted to explicit ADMIN grants.")
-        if grant.get("revoked_at") is not None:
-            continue
-        expires_at = grant.get("expires_at")
-        if expires_at is not None and expires_at <= current_time:
-            continue
         validated_grants.append((code, effect))
 
     # Individual grants take precedence over role customizations in either direction.
