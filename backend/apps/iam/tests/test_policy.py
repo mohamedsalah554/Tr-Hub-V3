@@ -141,12 +141,11 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertEqual(MEMBER_NON_GRANTABLE, ADMIN_ONLY_RESTRICTED)
         self.assertIn("auditlog.records.view", MEMBER_NON_GRANTABLE)
 
-    def test_member_can_receive_explicitly_assignable_permissions(self):
+    def test_member_can_receive_only_permissions_inside_member_envelope(self):
         for code in (
-            "iam.roles.view",
-            "iam.permissions.view",
-            "surveys.responses.export",
             "planning.projects.view",
+            "planning.tasks.view_assigned",
+            "members.records.update",
         ):
             with self.subTest(code=code):
                 permissions = self.resolve(
@@ -154,6 +153,13 @@ class PermissionResolverTests(SimpleTestCase):
                     grants=[{"code": code, "effect": "ALLOW"}],
                 )
                 self.assertIn(code, permissions)
+
+        for code in ("iam.roles.view", "iam.permissions.view", "surveys.responses.export"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                self.resolve(
+                    roles=("MEMBER",),
+                    grants=[{"code": code, "effect": "ALLOW"}],
+                )
 
     def test_deputy_receives_explicit_membership_grant_for_operational_permission(self):
         permissions = self.resolve(
@@ -191,6 +197,78 @@ class PermissionResolverTests(SimpleTestCase):
             ],
         )
         self.assertNotIn("reports.export", permissions)
+
+    def test_multiple_active_roles_fail_closed(self):
+        with self.assertRaises(ValueError):
+            self.resolve(roles=("ADMIN", "MEMBER"))
+
+    def test_role_allow_adds_permission_inside_envelope(self):
+        permissions = self.resolve(
+            roles=("DEPUTY_ADMIN",),
+            role_customizations=[
+                {"code": "members.records.archive", "effect": "ALLOW"}
+            ],
+        )
+        self.assertIn("members.records.archive", permissions)
+
+    def test_role_deny_removes_optional_baseline_permission(self):
+        permissions = self.resolve(
+            roles=("ADMIN",),
+            role_customizations=[
+                {"code": "planning.projects.manage", "effect": "DENY"}
+            ],
+        )
+        self.assertNotIn("planning.projects.manage", permissions)
+
+    def test_individual_allow_overrides_role_deny_within_envelope(self):
+        permissions = self.resolve(
+            roles=("ADMIN",),
+            role_customizations=[
+                {"code": "planning.projects.manage", "effect": "DENY"}
+            ],
+            grants=[{"code": "planning.projects.manage", "effect": "ALLOW"}],
+        )
+        self.assertIn("planning.projects.manage", permissions)
+
+    def test_individual_deny_overrides_role_allow(self):
+        permissions = self.resolve(
+            roles=("DEPUTY_ADMIN",),
+            role_customizations=[
+                {"code": "members.records.archive", "effect": "ALLOW"}
+            ],
+            grants=[{"code": "members.records.archive", "effect": "DENY"}],
+        )
+        self.assertNotIn("members.records.archive", permissions)
+
+    def test_mandatory_permissions_cannot_be_denied(self):
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("MEMBER",),
+                role_customizations=[
+                    {"code": "members.profile.update_own", "effect": "DENY"}
+                ],
+            )
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("MEMBER",),
+                grants=[{"code": "iam.access.view_own", "effect": "DENY"}],
+            )
+
+    def test_role_customization_cannot_exceed_role_envelope(self):
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("DEPUTY_ADMIN",),
+                role_customizations=[
+                    {"code": "iam.roles.assign", "effect": "ALLOW"}
+                ],
+            )
+
+    def test_member_individual_allow_cannot_exceed_member_envelope(self):
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("MEMBER",),
+                grants=[{"code": "foundation.settings.manage", "effect": "ALLOW"}],
+            )
 
     def test_super_admin_is_not_an_ordinary_committee_role(self):
         with self.assertRaises(ValueError):
