@@ -81,7 +81,7 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
 - [x] Implementation Roadmap — reconciled through PR #27; repository baseline and merged history updated.
-- [x] Decisions Baseline — PR #23 username-only correction retained; open membership lifecycle and `RolePermission` questions are now explicitly recorded without resolving them.
+- [x] Decisions Baseline — included in consolidated PR #28; username-only identity retained and open membership lifecycle and `RolePermission` questions explicitly recorded without resolving them (pending merge).
 - [x] Master Project Baseline — included in this consolidated reconciliation through PR #27 (pending PR #28 merge).
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
