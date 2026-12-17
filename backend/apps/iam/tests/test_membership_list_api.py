@@ -107,9 +107,7 @@ class MembershipListAPITests(TestCase):
 
         # DEPUTY retains membership-list access while an explicit role DENY removes account-list access.
         deputy_role = Role.objects.get(code="DEPUTY_ADMIN")
-        accounts_permission = __import__("apps.iam.models", fromlist=["Permission"]).Permission.objects.get(
-            code="iam.accounts.view"
-        )
+        accounts_permission = Permission.objects.get(code="iam.accounts.view")
         RolePermission.objects.create(
             role=deputy_role, permission=accounts_permission, effect="DENY",
             reason="Test independent read permissions.",
