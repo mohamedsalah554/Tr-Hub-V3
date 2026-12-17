@@ -36,8 +36,13 @@ const words = {
     revoke: 'إلغاء الجلسات', noMembers: 'لا توجد نتائج مطابقة.', loading: 'جارٍ تحميل الأعضاء...',
     noAccess: 'ليس لديك صلاحية عرض حسابات الأعضاء.', loadError: 'تعذر تحميل البيانات. حاول مرة أخرى.',
     createError: 'تعذر إنشاء الحساب.', actionError: 'تعذر تنفيذ الإجراء.',
-    confirmDeactivate: 'هل أنت متأكد من إيقاف هذا الحساب؟ سيتم إنهاء جلساته الحالية.',
     confirmActivate: 'هل تريد تفعيل هذا الحساب؟', confirmReset: 'إعادة تعيين كلمة المرور وإنهاء الجلسات الحالية؟',
+    endTitle: 'بيانات إنهاء العضوية', endReason: 'سبب انتهاء العضوية', endDecisionNumber: 'رقم القرار الإداري (اختياري)',
+    endApprovedAuthority: 'جهة أو شخص اعتماد القرار (اختياري)', endNotes: 'ملاحظات وتوضيحات',
+    endSubmit: 'تأكيد إنهاء العضوية', reason_RESIGNATION: 'استقالة', reason_TERM_END: 'انتهاء المدة',
+    reason_ADMINISTRATIVE_DECISION: 'قرار إداري', reason_REMOVAL: 'استبعاد', reason_VOLUNTARY_WITHDRAWAL: 'انسحاب طوعي',
+    reason_INACTIVITY: 'عدم نشاط', reason_OTHER: 'سبب آخر', otherReasonHint: 'اكتب توضيحاً للسبب الآخر.',
+    endCancel: 'إلغاء',
     confirmRevoke: 'إلغاء جميع جلسات هذا العضو؟', temporary: 'كلمة المرور المؤقتة — تظهر مرة واحدة فقط',
     copy: 'نسخ كلمة المرور', copied: 'تم النسخ', close: 'إغلاق', createHint: 'سيُطلب من العضو تغيير كلمة المرور عند أول تسجيل دخول.',
     currentAccess: 'صلاحيات حسابك', permissionCount: 'صلاحية فعّالة', noPosition: 'بدون عضوية لجنة',
@@ -60,8 +65,13 @@ const words = {
     revoke: 'Revoke sessions', noMembers: 'No matching members.', loading: 'Loading members...',
     noAccess: 'You do not have permission to view member accounts.', loadError: 'Could not load the data. Try again.',
     createError: 'Could not create the account.', actionError: 'Could not complete the action.',
-    confirmDeactivate: 'Deactivate this account? Its current sessions will be ended.',
     confirmActivate: 'Activate this account?', confirmReset: 'Reset the password and end current sessions?',
+    endTitle: 'Membership end details', endReason: 'Membership end reason', endDecisionNumber: 'Administrative decision number (optional)',
+    endApprovedAuthority: 'Approving authority or person (optional)', endNotes: 'Notes and explanation',
+    endSubmit: 'Confirm membership end', reason_RESIGNATION: 'Resignation', reason_TERM_END: 'Term end',
+    reason_ADMINISTRATIVE_DECISION: 'Administrative decision', reason_REMOVAL: 'Removal', reason_VOLUNTARY_WITHDRAWAL: 'Voluntary withdrawal',
+    reason_INACTIVITY: 'Inactivity', reason_OTHER: 'Other', otherReasonHint: 'Explain the other reason.',
+    endCancel: 'Cancel',
     confirmRevoke: 'Revoke all sessions for this member?', temporary: 'Temporary password — shown once only',
     copy: 'Copy password', copied: 'Copied', close: 'Close', createHint: 'The member will be required to change this password at first sign-in.',
     currentAccess: 'Your account access', permissionCount: 'effective permissions', noPosition: 'No committee membership',
@@ -106,6 +116,11 @@ export default function MemberManagement({ language }: { language: Language }) {
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [passwordCopied, setPasswordCopied] = useState(false)
   const [roleDrafts, setRoleDrafts] = useState<Record<number, string>>({})
+  const [endingMember, setEndingMember] = useState<Member | null>(null)
+  const [endReason, setEndReason] = useState('RESIGNATION')
+  const [endDecisionNumber, setEndDecisionNumber] = useState('')
+  const [endApprovedAuthority, setEndApprovedAuthority] = useState('')
+  const [endNotes, setEndNotes] = useState('')
 
   const has = useCallback((code: string) => Boolean(access?.permissions.includes(code)), [access])
   const canView = has('iam.accounts.view')
@@ -187,10 +202,9 @@ export default function MemberManagement({ language }: { language: Language }) {
     }
   }
 
-  const runAction = async (member: Member, action: 'activate' | 'deactivate' | 'reset-password' | 'revoke-sessions') => {
+  const runAction = async (member: Member, action: 'activate' | 'reset-password' | 'revoke-sessions') => {
     const confirmation = {
       activate: t.confirmActivate,
-      deactivate: t.confirmDeactivate,
       'reset-password': t.confirmReset,
       'revoke-sessions': t.confirmRevoke,
     }[action]
@@ -219,6 +233,37 @@ export default function MemberManagement({ language }: { language: Language }) {
     }
   }
 
+
+  const submitMembershipEnd = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!endingMember) return
+    setBusy(endingMember.user_id)
+    setError('')
+    try {
+      const token = await csrf()
+      const response = await fetch(`/api/iam/accounts/${endingMember.user_id}/deactivate/`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({
+          end_reason: endReason,
+          end_decision_number: endDecisionNumber.trim(),
+          end_approved_authority: endApprovedAuthority.trim(),
+          end_notes: endNotes.trim(),
+        }),
+      })
+      if (!response.ok) throw await responseError(response, t.actionError)
+      setEndingMember(null)
+      setEndReason('RESIGNATION')
+      setEndDecisionNumber('')
+      setEndApprovedAuthority('')
+      setEndNotes('')
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.actionError)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const changeRole = async (member: Member) => {
     const nextRole = roleDrafts[member.user_id] ?? member.roles[0] ?? ''
@@ -294,6 +339,25 @@ export default function MemberManagement({ language }: { language: Language }) {
 
       {error && <p className="mm-error" role="alert">{error}</p>}
 
+      {endingMember && <form className="mm-create-card mm-end-card" onSubmit={submitMembershipEnd}>
+        <h3>{t.endTitle}: {endingMember.display_name || endingMember.username}</h3>
+        <div className="mm-create-fields">
+          <label>{t.endReason}<select value={endReason} onChange={event => setEndReason(event.target.value)} required>
+            {['RESIGNATION', 'TERM_END', 'ADMINISTRATIVE_DECISION', 'REMOVAL', 'VOLUNTARY_WITHDRAWAL', 'INACTIVITY', 'OTHER'].map(reason => (
+              <option key={reason} value={reason}>{t[`reason_${reason}` as keyof typeof t]}</option>
+            ))}
+          </select></label>
+          <label>{t.endDecisionNumber}<input value={endDecisionNumber} onChange={event => setEndDecisionNumber(event.target.value)} maxLength={100} /></label>
+          <label>{t.endApprovedAuthority}<input value={endApprovedAuthority} onChange={event => setEndApprovedAuthority(event.target.value)} maxLength={200} /></label>
+          <label>{t.endNotes}<textarea value={endNotes} onChange={event => setEndNotes(event.target.value)} rows={3} required={endReason === 'OTHER'} /></label>
+        </div>
+        {endReason === 'OTHER' && <p>{t.otherReasonHint}</p>}
+        <div className="mm-heading-actions">
+          <button type="submit" className="mm-primary" disabled={busy === endingMember.user_id || (endReason === 'OTHER' && !endNotes.trim())}>{t.endSubmit}</button>
+          <button type="button" className="mm-secondary" onClick={() => setEndingMember(null)} disabled={busy === endingMember.user_id}>{t.endCancel}</button>
+        </div>
+      </form>}
+
       {showCreate && canCreate && <form className="mm-create-card" onSubmit={createMember}>
         <h3>{t.create}</h3>
         <div className="mm-create-fields">
@@ -329,7 +393,7 @@ export default function MemberManagement({ language }: { language: Language }) {
               <td><div className="mm-role-list">{member.roles.map(role => <span className="mm-role" key={role}>{roleName(role)}</span>)}</div></td>
               <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : member.membership_status === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
               <td><div className="mm-row-actions">
-                {!protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => void runAction(member, 'deactivate')} disabled={isBusy}>{t.deactivate}</button>}
+                {!protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
                 {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
                 {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
                 {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
