@@ -90,6 +90,24 @@ class CommitteeMembership(models.Model):
                 condition=~Q(status="INACTIVE") | Q(ended_at__isnull=False, end_reason__isnull=False),
                 name="iam_inactive_membership_end_details_required",
             ),
+            models.CheckConstraint(
+                condition=Q(end_reason__isnull=True) | Q(
+                    end_reason__in=[
+                        "RESIGNATION",
+                        "TERM_END",
+                        "ADMINISTRATIVE_DECISION",
+                        "REMOVAL",
+                        "VOLUNTARY_WITHDRAWAL",
+                        "INACTIVITY",
+                        "OTHER",
+                    ]
+                ),
+                name="iam_membership_end_reason_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(end_reason="OTHER") | ~Q(end_notes=""),
+                name="iam_membership_other_end_reason_notes_required",
+            ),
         ]
 
     def save(self, *args, **kwargs):
