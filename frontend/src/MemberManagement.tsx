@@ -1,0 +1,300 @@
+import './MemberManagement.css'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+
+type Language = 'ar' | 'en'
+type Position = { code: string; name_ar: string; name_en: string }
+type Member = {
+  id: number
+  user_id: number
+  username: string
+  display_name: string
+  account_is_active: boolean
+  membership_status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+  position: Position
+  roles: string[]
+  created_at: string
+  updated_at: string
+}
+type Access = {
+  user_id: number
+  is_platform_super_admin: boolean
+  membership: { status: string; position: Position; roles: string[] } | null
+  permissions: string[]
+}
+type ApiError = { detail?: string | string[] }
+
+const words = {
+  ar: {
+    title: 'إدارة الأعضاء والصلاحيات', subtitle: 'إدارة حسابات أعضاء لجنة التدريب والتطوير ومتابعة حالة الوصول.',
+    total: 'إجمالي الأعضاء', active: 'حسابات نشطة', inactive: 'حسابات موقوفة',
+    search: 'ابحث باسم المستخدم أو الاسم الظاهر أو المنصب...', refresh: 'تحديث',
+    create: 'إضافة عضو جديد', username: 'اسم المستخدم', position: 'المنصب التنظيمي',
+    createSubmit: 'إنشاء الحساب', creating: 'جارٍ إنشاء الحساب...', cancel: 'إلغاء',
+    account: 'العضو', status: 'حالة الحساب', role: 'الدور', actions: 'الإجراءات',
+    activeLabel: 'نشط', inactiveLabel: 'موقوف', suspended: 'معلّق',
+    activate: 'تفعيل', deactivate: 'إيقاف', reset: 'إعادة تعيين كلمة المرور',
+    revoke: 'إلغاء الجلسات', noMembers: 'لا توجد نتائج مطابقة.', loading: 'جارٍ تحميل الأعضاء...',
+    noAccess: 'ليس لديك صلاحية عرض حسابات الأعضاء.', loadError: 'تعذر تحميل البيانات. حاول مرة أخرى.',
+    createError: 'تعذر إنشاء الحساب.', actionError: 'تعذر تنفيذ الإجراء.',
+    confirmDeactivate: 'هل أنت متأكد من إيقاف هذا الحساب؟ سيتم إنهاء جلساته الحالية.',
+    confirmActivate: 'هل تريد تفعيل هذا الحساب؟', confirmReset: 'إعادة تعيين كلمة المرور وإنهاء الجلسات الحالية؟',
+    confirmRevoke: 'إلغاء جميع جلسات هذا العضو؟', temporary: 'كلمة المرور المؤقتة — تظهر مرة واحدة فقط',
+    copy: 'نسخ كلمة المرور', copied: 'تم النسخ', close: 'إغلاق', createHint: 'سيُطلب من العضو تغيير كلمة المرور عند أول تسجيل دخول.',
+    currentAccess: 'صلاحيات حسابك', permissionCount: 'صلاحية فعّالة', noPosition: 'بدون عضوية لجنة',
+    role_ADMIN: 'مسؤول اللجنة', role_DEPUTY_ADMIN: 'نائب مسؤول', role_MEMBER: 'عضو',
+    position_CHAIR: 'رئيس اللجنة', position_DEPUTY_CHAIR: 'نائب رئيس اللجنة',
+    position_GOV_COORDINATOR: 'منسق المحافظة', position_DEPUTY_GOV_COORDINATOR: 'نائب منسق المحافظة', position_MEMBER: 'عضو',
+    platform: 'Platform Super Admin', emptyPositions: 'لا توجد مناصب متاحة.',
+  },
+  en: {
+    title: 'Member & Access Management', subtitle: 'Manage Training & Development Committee accounts and access status.',
+    total: 'Total members', active: 'Active accounts', inactive: 'Inactive accounts',
+    search: 'Search username, display name, or position...', refresh: 'Refresh',
+    create: 'Add new member', username: 'Username', position: 'Organizational position',
+    createSubmit: 'Create account', creating: 'Creating account...', cancel: 'Cancel',
+    account: 'Member', status: 'Account status', role: 'Role', actions: 'Actions',
+    activeLabel: 'Active', inactiveLabel: 'Inactive', suspended: 'Suspended',
+    activate: 'Activate', deactivate: 'Deactivate', reset: 'Reset password',
+    revoke: 'Revoke sessions', noMembers: 'No matching members.', loading: 'Loading members...',
+    noAccess: 'You do not have permission to view member accounts.', loadError: 'Could not load the data. Try again.',
+    createError: 'Could not create the account.', actionError: 'Could not complete the action.',
+    confirmDeactivate: 'Deactivate this account? Its current sessions will be ended.',
+    confirmActivate: 'Activate this account?', confirmReset: 'Reset the password and end current sessions?',
+    confirmRevoke: 'Revoke all sessions for this member?', temporary: 'Temporary password — shown once only',
+    copy: 'Copy password', copied: 'Copied', close: 'Close', createHint: 'The member will be required to change this password at first sign-in.',
+    currentAccess: 'Your account access', permissionCount: 'effective permissions', noPosition: 'No committee membership',
+    role_ADMIN: 'Committee Admin', role_DEPUTY_ADMIN: 'Deputy Admin', role_MEMBER: 'Member',
+    position_CHAIR: 'Committee Chair', position_DEPUTY_CHAIR: 'Vice Chair',
+    position_GOV_COORDINATOR: 'Province Coordinator', position_DEPUTY_GOV_COORDINATOR: 'Deputy Province Coordinator', position_MEMBER: 'Member',
+    platform: 'Platform Super Admin', emptyPositions: 'No positions available.',
+  },
+}
+
+async function csrf(): Promise<string> {
+  const response = await fetch('/api/accounts/csrf/', { credentials: 'include' })
+  if (!response.ok) throw new Error('CSRF initialization failed')
+  const data = await response.json()
+  return data.csrfToken as string
+}
+
+async function responseError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const data = await response.json() as ApiError
+    const detail = Array.isArray(data.detail) ? data.detail.join(' ') : data.detail
+    return new Error(detail || fallback)
+  } catch {
+    return new Error(fallback)
+  }
+}
+
+export default function MemberManagement({ language }: { language: Language }) {
+  const t = words[language]
+  const [access, setAccess] = useState<Access | null>(null)
+  const [members, setMembers] = useState<Member[]>([])
+  const [positions, setPositions] = useState<Position[]>([])
+  const [query, setQuery] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState<number | 'create' | null>(null)
+  const [error, setError] = useState('')
+  const [showCreate, setShowCreate] = useState(false)
+  const [newUsername, setNewUsername] = useState('')
+  const [newPosition, setNewPosition] = useState('')
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [passwordCopied, setPasswordCopied] = useState(false)
+
+  const has = useCallback((code: string) => Boolean(access?.permissions.includes(code)), [access])
+  const canView = has('iam.accounts.view')
+  const canCreate = has('iam.accounts.create') && has('iam.positions.assign')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const accessResponse = await fetch('/api/iam/access/me/', { credentials: 'include' })
+      if (!accessResponse.ok) throw await responseError(accessResponse, t.loadError)
+      const currentAccess = await accessResponse.json() as Access
+      setAccess(currentAccess)
+      if (!currentAccess.permissions.includes('iam.accounts.view')) {
+        setMembers([])
+        return
+      }
+      const requests: Promise<Response>[] = [
+        fetch('/api/iam/accounts/', { credentials: 'include' }),
+      ]
+      if (currentAccess.permissions.includes('iam.positions.assign')) {
+        requests.push(fetch('/api/iam/positions/', { credentials: 'include' }))
+      }
+      const responses = await Promise.all(requests)
+      if (!responses[0].ok) throw await responseError(responses[0], t.loadError)
+      const list = await responses[0].json() as { results: Member[] }
+      setMembers(list.results)
+      if (responses[1]?.ok) {
+        const data = await responses[1].json() as { results: Position[] }
+        setPositions(data.results)
+        setNewPosition(current => current || (currentAccess.is_platform_super_admin ? data.results[0]?.code : data.results.find(position => !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code))?.code) || '')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.loadError)
+    } finally {
+      setLoading(false)
+    }
+  }, [t.loadError])
+
+  useEffect(() => { void load() }, [load])
+
+  const filteredMembers = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase()
+    if (!normalized) return members
+    return members.filter(member => [
+      member.username, member.display_name, member.position.name_ar,
+      member.position.name_en, member.position.code, ...member.roles,
+    ].some(value => value.toLocaleLowerCase().includes(normalized)))
+  }, [members, query])
+
+  const activeCount = members.filter(member => member.account_is_active && member.membership_status === 'ACTIVE').length
+  const inactiveCount = members.length - activeCount
+
+  const createMember = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setBusy('create')
+    setTemporaryPassword('')
+    try {
+      const token = await csrf()
+      const response = await fetch('/api/iam/accounts/', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({ username: newUsername.trim(), position_code: newPosition }),
+      })
+      if (!response.ok) throw await responseError(response, t.createError)
+      const data = await response.json() as { member: Member; temporary_password: string }
+      setMembers(current => [...current, data.member].sort((a, b) => a.username.localeCompare(b.username)))
+      setTemporaryPassword(data.temporary_password)
+      setNewUsername('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.createError)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const runAction = async (member: Member, action: 'activate' | 'deactivate' | 'reset-password' | 'revoke-sessions') => {
+    const confirmation = {
+      activate: t.confirmActivate,
+      deactivate: t.confirmDeactivate,
+      'reset-password': t.confirmReset,
+      'revoke-sessions': t.confirmRevoke,
+    }[action]
+    if (!window.confirm(confirmation)) return
+    setBusy(member.user_id)
+    setError('')
+    setTemporaryPassword('')
+    try {
+      const token = await csrf()
+      const response = await fetch(`/api/iam/accounts/${member.user_id}/${action}/`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'X-CSRFToken': token },
+      })
+      if (!response.ok) throw await responseError(response, t.actionError)
+      if (action === 'reset-password') {
+        const data = await response.json() as { temporary_password: string }
+        setTemporaryPassword(data.temporary_password)
+      }
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.actionError)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const copyPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(temporaryPassword)
+      setPasswordCopied(true)
+    } catch {
+      setError(language === 'ar' ? 'تعذر النسخ تلقائياً؛ انسخ كلمة المرور يدوياً.' : 'Could not copy automatically; copy the password manually.')
+    }
+  }
+
+  const roleName = (code: string) => t[`role_${code}` as keyof typeof t] || code
+  const positionName = (position: Position) => {
+    const key = `position_${position.code}` as keyof typeof t
+    return t[key] || (language === 'ar' ? position.name_ar : position.name_en)
+  }
+
+  if (loading && !access) return <section className="member-management"><p className="mm-loading">{t.loading}</p></section>
+  if (access && !canView) return <section className="member-management"><h2>{t.title}</h2><p className="mm-error">{t.noAccess}</p></section>
+
+  return (
+    <section className="member-management" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+      <div className="mm-heading">
+        <div><p className="eyebrow">TR HUB · IAM</p><h2>{t.title}</h2><p>{t.subtitle}</p></div>
+        <div className="mm-heading-actions">
+          <button type="button" className="mm-secondary" onClick={() => void load()} disabled={loading}>{t.refresh}</button>
+          {canCreate && <button type="button" className="mm-primary" onClick={() => { setShowCreate(value => !value); setTemporaryPassword('') }}>{showCreate ? t.cancel : t.create}</button>}
+        </div>
+      </div>
+
+      <div className="mm-stats">
+        <article><span>{t.total}</span><strong>{members.length}</strong></article>
+        <article><span>{t.active}</span><strong>{activeCount}</strong></article>
+        <article><span>{t.inactive}</span><strong>{inactiveCount}</strong></article>
+      </div>
+
+      {access && <div className="mm-access-summary">
+        <div><strong>{t.currentAccess}</strong><span>{access.is_platform_super_admin ? t.platform : access.membership ? positionName(access.membership.position) : t.noPosition}</span></div>
+        <small>{access.permissions.length} {t.permissionCount}</small>
+        {access.membership?.roles.map(role => <span className="mm-role" key={role}>{roleName(role)}</span>)}
+      </div>}
+
+      {error && <p className="mm-error" role="alert">{error}</p>}
+
+      {showCreate && canCreate && <form className="mm-create-card" onSubmit={createMember}>
+        <h3>{t.create}</h3>
+        <div className="mm-create-fields">
+          <label>{t.username}<input value={newUsername} onChange={event => setNewUsername(event.target.value)} autoComplete="off" required /></label>
+          <label>{t.position}<select value={newPosition} onChange={event => setNewPosition(event.target.value)} required>
+            {positions.filter(position => access?.is_platform_super_admin || !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code)).map(position => <option key={position.code} value={position.code}>{positionName(position)}</option>)}
+          </select></label>
+        </div>
+        <p>{t.createHint}</p>
+        <button className="mm-primary" type="submit" disabled={busy === 'create' || !newPosition}>{busy === 'create' ? t.creating : t.createSubmit}</button>
+        {positions.length === 0 && <p className="mm-error">{t.emptyPositions}</p>}
+      </form>}
+
+      {temporaryPassword && <div className="mm-secret" role="status">
+        <div><strong>{t.temporary}</strong><code>{temporaryPassword}</code><p>{t.createHint}</p></div>
+        <div className="mm-secret-actions"><button type="button" className="mm-secondary" onClick={() => void copyPassword()}>{passwordCopied ? t.copied : t.copy}</button><button type="button" className="mm-secondary" onClick={() => { setTemporaryPassword(''); setPasswordCopied(false) }}>{t.close}</button></div>
+      </div>}
+
+      <div className="mm-toolbar"><input aria-label={t.search} placeholder={t.search} value={query} onChange={event => setQuery(event.target.value)} /><span>{filteredMembers.length} / {members.length}</span></div>
+
+      {loading ? <p className="mm-loading">{t.loading}</p> : filteredMembers.length === 0 ? <p className="mm-empty">{t.noMembers}</p> : (
+        <div className="mm-table-wrap"><table className="mm-table">
+          <thead><tr><th>{t.account}</th><th>{t.position}</th><th>{t.role}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead>
+          <tbody>{filteredMembers.map(member => {
+            const active = member.account_is_active && member.membership_status === 'ACTIVE'
+            const protectedAdmin = member.roles.includes('ADMIN') && !access?.is_platform_super_admin
+            const isSelf = member.user_id === access?.user_id
+            const protectedAccount = protectedAdmin || isSelf
+            const isBusy = busy === member.user_id
+            return <tr key={member.id}>
+              <td><strong>{member.display_name || member.username}</strong><small>@{member.username}</small></td>
+              <td>{positionName(member.position)}</td>
+              <td><div className="mm-role-list">{member.roles.map(role => <span className="mm-role" key={role}>{roleName(role)}</span>)}</div></td>
+              <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : member.membership_status === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
+              <td><div className="mm-row-actions">
+                {!protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => void runAction(member, 'deactivate')} disabled={isBusy}>{t.deactivate}</button>}
+                {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
+                {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
+                {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
+                {isBusy && <span className="mm-busy">…</span>}
+              </div></td>
+            </tr>
+          })}</tbody>
+        </table></div>
+      )}
+    </section>
+  )
+}
