@@ -94,6 +94,13 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="rolepermission",
             constraint=models.CheckConstraint(
+                condition=Q(effect__in=["ALLOW", "DENY"]),
+                name="iam_role_permission_effect_valid",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="rolepermission",
+            constraint=models.CheckConstraint(
                 condition=~Q(reason=""),
                 name="iam_role_permission_reason_required",
             ),
