@@ -33,6 +33,7 @@ class CurrentIAMAccessAPITests(TestCase):
         response = self.client.get("/api/iam/access/me/")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
+        self.assertEqual(payload["user_id"], member.pk)
         self.assertFalse(payload["is_platform_super_admin"])
         self.assertEqual(payload["membership"]["position"]["code"], "MEMBER")
         self.assertEqual(payload["membership"]["roles"], ["MEMBER"])
