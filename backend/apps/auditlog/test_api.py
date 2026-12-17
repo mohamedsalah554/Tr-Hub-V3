@@ -62,6 +62,9 @@ class AuditEventsAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 3)
         self.assertEqual(response.data["results"][0]["event_code"], "training.program.created")
+        self.assertIn("ip_address", response.data["results"][0])
+        self.assertIn("user_agent", response.data["results"][0])
+        self.assertIn("request_id", response.data["results"][0])
 
     def test_deputy_can_view_operational_events_but_not_security_events(self):
         self.client.force_authenticate(user=self.deputy)
@@ -71,6 +74,10 @@ class AuditEventsAPITests(TestCase):
         self.assertEqual(event_codes, {"training.program.created"})
         self.assertNotIn("auth.login.succeeded", event_codes)
         self.assertNotIn("iam.account.created", event_codes)
+        # Operational viewers do not receive network/device security telemetry.
+        self.assertNotIn("ip_address", response.data["results"][0])
+        self.assertNotIn("user_agent", response.data["results"][0])
+        self.assertNotIn("request_id", response.data["results"][0])
 
     def test_member_cannot_view_audit_events(self):
         self.client.force_authenticate(user=self.member)
