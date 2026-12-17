@@ -20,7 +20,9 @@
 .mm-create-card h3{margin:0 0 12px;color:var(--theme-heading);font-size:16px}
 .mm-create-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mm-create-fields label{display:flex;flex-direction:column;gap:7px;color:var(--theme-text);font-size:11px;font-weight:700}
-.mm-create-fields input,.mm-create-fields select,.mm-toolbar input{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--theme-border);border-radius:9px;background:var(--theme-input);color:var(--theme-text);font:500 12px inherit}
+.mm-create-fields input,.mm-create-fields select,.mm-create-fields textarea,.mm-toolbar input{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--theme-border);border-radius:9px;background:var(--theme-input);color:var(--theme-text);font:500 12px inherit}
+.mm-create-fields textarea{min-height:82px;resize:vertical}
+.mm-end-card{border-color:var(--theme-primary)}
 .mm-create-card>p{margin:10px 0;color:var(--theme-muted);font-size:10px}
 .mm-create-card>.mm-primary{margin-top:4px}
 .mm-secret{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:15px 0;padding:15px;border:1px solid #d7a45f66;border-radius:13px;background:var(--theme-surface-soft)}

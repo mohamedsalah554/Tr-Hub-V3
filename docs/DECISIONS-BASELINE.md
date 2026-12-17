@@ -43,51 +43,32 @@
 - Trainer Evaluation is independent from Program Evaluation and Training Impact Measurement.
 - Survey context links require server-side reference validation and authorization.
 
-## Approved decision — Committee membership lifecycle
+## Approved decision — Committee membership end details
 
-The project owner approved the following lifecycle semantics on 2026-12-17. These are approved product decisions; they do not authorize implementation or database mutation by themselves.
+The project owner clarified the intended behavior on 2026-12-17. This clarification supersedes the earlier lifecycle proposal wherever they conflict.
 
-### Statuses and transitions
-- PENDING — awaiting activation.
-- ACTIVE — current active committee membership.
-- SUSPENDED — temporary suspension; the same membership record may be resumed.
-- INACTIVE — ended membership; this record is terminal and is never reactivated.
-- Allowed transitions: PENDING → ACTIVE, PENDING → INACTIVE, ACTIVE → SUSPENDED, ACTIVE → INACTIVE, SUSPENDED → ACTIVE, and SUSPENDED → INACTIVE.
-- Returning from INACTIVE creates a new membership record linked to the same user account. A user may have multiple historical memberships but only one current membership at a time.
+### Retained membership behavior
+- Keep the existing one-to-one relationship: one user account has one CommitteeMembership record.
+- Keep the existing activate/deactivate behavior: deactivation marks that same membership INACTIVE; a later activation reactivates the same record.
+- Reactivation clears the end fields from the membership record, matching the current behavior. The previous deactivation remains represented by its immutable Audit Log event and captured metadata.
+- Do not introduce PENDING, multiple historical membership rows, a new-membership rejoin flow, or a new database-enforced terminal-INACTIVE rule.
+- Keep the existing SUSPENDED status behavior as-is. Do not introduce a separate suspension/resumption history model or new suspension-cycle workflow as part of this scope.
 
-### End reasons and history
-- Membership end records the end date, reason, optional administrative decision number, approving authority, notes, operation timestamp, and actor.
-- End reasons support multiple values, including resignation, term end, administrative decision, removal, voluntary withdrawal, inactivity under committee rules, and other with explanation. The final controlled catalog may be refined without collapsing these into one generic reason.
+### Structured end details
+- Every successful administrative deactivation must record an end date/time, a valid end reason, the actor who recorded the end, and an Audit Log event.
+- Supported end reasons: RESIGNATION, TERM_END, ADMINISTRATIVE_DECISION, REMOVAL, VOLUNTARY_WITHDRAWAL, INACTIVITY, and OTHER.
+- OTHER requires explanatory notes.
+- Optional details include an administrative decision number, an approving user account, an approving authority/person description, and additional notes.
+- The end actor and operation timestamp are recorded automatically from the authenticated request.
+- Audit Log metadata retains the structured end details so the record remains traceable if the same membership is later reactivated and its current end fields are cleared.
 
-### Suspension and resumption
-- Every suspension/resumption cycle is retained as a separate historical event/period.
-- A suspension records start date, reason, optional expected return date, and issuing authority.
-- Resumption records actual return date and approving authority.
-- Multiple suspension cycles are allowed for one membership.
-- Resuming the same membership restores its previous position, roles, and permission grants unless an authorized change was recorded during suspension. A leadership position already occupied by another member is not reclaimed automatically; a new administrative appointment is required.
-
-### Account access and organizational effects
-- ACTIVE membership permits sign-in subject to normal account and permission checks.
-- SUSPENDED and INACTIVE memberships deny system access and invalidate existing sessions.
-- Platform Super Admin is outside committee membership lifecycle and is unaffected by it.
-- Account identity and historical data are retained; membership suspension/end does not delete or rename the user account.
-- Ending or suspending a membership releases its leadership seat where applicable. Seat reassignment is an explicit administrative action, not an automatic restoration.
-- A new membership after INACTIVE inherits no previous position, role assignments, or permission grants. Each must be assigned afresh by an authorized administrator.
-
-### Tasks and projects
-- Completed tasks retain their historical owner.
-- Open tasks become pending reassignment; no task is transferred automatically.
-- An authorized administrator manually decides reassignment and the action is recorded in Audit Log, including previous owner, new owner, actor, time, and reason.
-- Projects do not stop automatically because a member is suspended or leaves.
-
-### Authorization
-- Platform Super Admin has platform-wide and committee-wide authority, subject to structural protections such as immutable Audit Log records.
-- Committee Admin manages the complete membership lifecycle.
-- Deputy Admin performs only lifecycle actions allowed by its granted permissions.
-- Member cannot perform administrative lifecycle actions on other members.
+### Access and authorization
+- Existing account deactivation/reactivation permissions, last-ADMIN protection, session invalidation, and leadership-seat behavior remain unchanged.
+- Platform Super Admin remains outside committee membership lifecycle.
+- No automatic task reassignment, project changes, or new suspension workflow is introduced by this decision.
 
 ### Implementation boundary
-- These semantics are approved for documentation and future design. They do not authorize code changes, migrations, SQL, seed changes, RLS changes, or production operations. Those require separate scoped approval.
+The project owner separately approved implementation of the structured end fields, validation, API/UI handling, tests, and the corresponding migration on a dedicated branch. This does not authorize applying migrations to a production database, deploying, or merging the pull request.
 
 ## Approved decision — hybrid role-permission governance
 

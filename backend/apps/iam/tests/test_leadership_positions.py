@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.iam.models import CommitteeMembership, OrganizationalPosition
 
@@ -48,6 +49,9 @@ class LeadershipPositionUniquenessTests(TestCase):
     def test_inactive_leadership_membership_releases_the_slot(self):
         former = CommitteeMembership.objects.create(user=self.create_user("former-chair"), position=self.chair)
         former.status = CommitteeMembership.Status.INACTIVE
+        former.ended_at = timezone.now()
+        former.end_reason = "OTHER"
+        former.end_notes = "Test membership end."
         former.save()
         replacement = CommitteeMembership.objects.create(
             user=self.create_user("new-chair"), position=self.chair
@@ -102,6 +106,9 @@ class LeadershipPositionUniquenessTests(TestCase):
         former_user = self.create_user("former-chair-reactivation")
         former = CommitteeMembership.objects.create(user=former_user, position=self.chair)
         former.status = CommitteeMembership.Status.INACTIVE
+        former.ended_at = timezone.now()
+        former.end_reason = "OTHER"
+        former.end_notes = "Test membership end."
         former.save()
 
         current_holder = CommitteeMembership.objects.create(
@@ -109,6 +116,9 @@ class LeadershipPositionUniquenessTests(TestCase):
         )
 
         former.status = CommitteeMembership.Status.ACTIVE
+        former.ended_at = None
+        former.end_reason = None
+        former.end_notes = ""
         former.save()
         former.refresh_from_db()
         current_holder.refresh_from_db()
@@ -121,6 +131,9 @@ class LeadershipPositionUniquenessTests(TestCase):
         former_user = self.create_user("former-chair-followup")
         former = CommitteeMembership.objects.create(user=former_user, position=self.chair)
         former.status = CommitteeMembership.Status.INACTIVE
+        former.ended_at = timezone.now()
+        former.end_reason = "OTHER"
+        former.end_notes = "Test membership end."
         former.save()
 
         current_holder = CommitteeMembership.objects.create(
@@ -128,6 +141,9 @@ class LeadershipPositionUniquenessTests(TestCase):
         )
 
         former.status = CommitteeMembership.Status.ACTIVE
+        former.ended_at = None
+        former.end_reason = None
+        former.end_notes = ""
         former.save()
         former.refresh_from_db()
         self.assertIsNone(former.leadership_position_slot_id)
@@ -144,6 +160,9 @@ class LeadershipPositionUniquenessTests(TestCase):
         waiting_user = self.create_user("waiting-member-to-chair")
         waiting = CommitteeMembership.objects.create(user=waiting_user, position=self.member)
         waiting.status = CommitteeMembership.Status.INACTIVE
+        waiting.ended_at = timezone.now()
+        waiting.end_reason = "OTHER"
+        waiting.end_notes = "Test membership end."
         waiting.save()
 
         current_holder = CommitteeMembership.objects.create(
@@ -152,6 +171,9 @@ class LeadershipPositionUniquenessTests(TestCase):
 
         waiting.position = self.chair
         waiting.status = CommitteeMembership.Status.ACTIVE
+        waiting.ended_at = None
+        waiting.end_reason = None
+        waiting.end_notes = ""
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 waiting.save()
@@ -164,7 +186,10 @@ class LeadershipPositionUniquenessTests(TestCase):
             user=self.create_user("bulk-former-chair"), position=self.chair
         )
         CommitteeMembership.objects.filter(pk=former.pk).update(
-            status=CommitteeMembership.Status.INACTIVE
+            status=CommitteeMembership.Status.INACTIVE,
+            ended_at=timezone.now(),
+            end_reason="OTHER",
+            end_notes="Test membership end.",
         )
         former.refresh_from_db()
         replacement = CommitteeMembership.objects.create(

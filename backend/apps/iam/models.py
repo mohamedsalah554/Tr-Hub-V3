@@ -46,6 +46,37 @@ class CommitteeMembership(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     joined_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(
+        max_length=40,
+        choices=[
+            ("RESIGNATION", "Resignation"),
+            ("TERM_END", "Term end"),
+            ("ADMINISTRATIVE_DECISION", "Administrative decision"),
+            ("REMOVAL", "Removal"),
+            ("VOLUNTARY_WITHDRAWAL", "Voluntary withdrawal"),
+            ("INACTIVITY", "Inactivity"),
+            ("OTHER", "Other"),
+        ],
+        null=True,
+        blank=True,
+    )
+    end_decision_number = models.CharField(max_length=100, blank=True)
+    end_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="iam_membership_end_approvals",
+    )
+    end_approved_authority = models.CharField(max_length=200, blank=True)
+    end_notes = models.TextField(blank=True)
+    ended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="iam_membership_ends_recorded",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -54,7 +85,29 @@ class CommitteeMembership(models.Model):
             models.CheckConstraint(
                 condition=Q(status="ACTIVE", ended_at__isnull=True) | Q(status__in=["INACTIVE", "SUSPENDED"]),
                 name="iam_membership_active_has_no_end_date",
-            )
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="INACTIVE") | Q(ended_at__isnull=False, end_reason__isnull=False),
+                name="iam_inactive_membership_end_details_required",
+            ),
+            models.CheckConstraint(
+                condition=Q(end_reason__isnull=True) | Q(
+                    end_reason__in=[
+                        "RESIGNATION",
+                        "TERM_END",
+                        "ADMINISTRATIVE_DECISION",
+                        "REMOVAL",
+                        "VOLUNTARY_WITHDRAWAL",
+                        "INACTIVITY",
+                        "OTHER",
+                    ]
+                ),
+                name="iam_membership_end_reason_valid",
+            ),
+            models.CheckConstraint(
+                condition=~Q(end_reason="OTHER") | ~Q(end_notes=""),
+                name="iam_membership_other_end_reason_notes_required",
+            ),
         ]
 
     def save(self, *args, **kwargs):
