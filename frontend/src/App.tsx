@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { useTheme } from './theme/ThemeProvider'
+import MemberManagement from './MemberManagement'
 
 type Language = 'ar' | 'en'
 type User = { id: number; username: string; display_name: string; is_platform_super_admin: boolean; must_change_password: boolean }
@@ -274,7 +275,7 @@ export default function App() {
             </form>}
             {bootstrapPassword && <div className="bootstrap-secret"><strong>{t.bootstrapPassword}</strong><code>{bootstrapPassword}</code><p>{t.bootstrapCopy}</p></div>}
           </section>}
-          <div className="coming-soon"><span>✦</span><h2>{language === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'You are signed in'}</h2><p>{language === 'ar' ? 'سيتم استكمال وحدات لوحة التحكم وربطها بصلاحيات الحساب في المراحل التالية.' : 'The dashboard modules and account permissions will be connected in the next stages.'}</p></div>
+          <MemberManagement language={language} />
         </section>
       )}
       <footer className="footer"><span>{t.tagline}</span><span>TR HUB V3 · AFRICA/CAIRO</span></footer>
