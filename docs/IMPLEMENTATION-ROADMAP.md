@@ -82,7 +82,7 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
 - [x] Implementation Roadmap — reconciled through PR #27; repository baseline and merged history updated.
-- [x] Decisions Baseline — reconciled through PR #30; membership lifecycle and detailed hybrid IAM policy approved.
+- [x] Decisions Baseline — reconciled through PR #30 and the later membership end-details clarification; detailed hybrid IAM policy approved.
 - [x] Master Project Baseline — PR #28 merged; verified main baseline through PR #27 and documentation status reconciled.
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
@@ -115,7 +115,7 @@ The exact order of the remaining domain modules should follow their approved dep
 - Approved role/permission semantics are fixed; implementation consolidation must preserve them.
 - Do not merge a PR without reviewing its diff, required CI, and explicit project-owner approval.
 - Keep documentation PRs bounded; consolidate related baseline consistency updates when they can be reviewed safely together.
-- The membership lifecycle and detailed hybrid `RolePermission` policy are approved; implement them only through separately approved code/database scopes.
+- Structured membership end details are approved for scoped implementation. Do not expand into historical memberships or a new suspension workflow. The hybrid `RolePermission` policy remains subject to its own approved implementation scope.
 
 ## 8. Approval and history
 
@@ -124,7 +124,7 @@ The exact order of the remaining domain modules should follow their approved dep
 - **v1.0 reconciliation — 2026-12-17 (PR #27):** Aligns the repository baseline and merged PR history through PR #26, refreshes the documentation reconciliation register, and records the verified CI evidence while preserving the approved scope, delivery sequence, and production safety gates.
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Consolidated the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27.
 - **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 merge commit and successful post-merge CI.
-- **v1.0 policy reconciliation — 2026-12-17 (PR #30, merged):** Records the approved membership lifecycle and hybrid role-permission target model; implementation remains separately gated.
+- **v1.0 policy reconciliation — 2026-12-17 (PR #30, merged), later clarified:** Records the hybrid role-permission target model and the clarified membership end-details behavior; broader lifecycle changes are not in scope.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
