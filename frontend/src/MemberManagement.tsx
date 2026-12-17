@@ -34,12 +34,12 @@ type ApiError = { detail?: string | string[] }
 const words = {
   ar: {
     title: 'إدارة الأعضاء والصلاحيات', subtitle: 'إدارة حسابات أعضاء لجنة التدريب والتطوير ومتابعة حالة الوصول.',
-    total: 'إجمالي الأعضاء', active: 'حسابات نشطة', inactive: 'حسابات موقوفة',
+    total: 'إجمالي السجلات', activeAccounts: 'حسابات نشطة', inactiveAccounts: 'حسابات غير نشطة', activeMemberships: 'عضويات نشطة', inactiveMemberships: 'عضويات غير نشطة',
     search: 'ابحث باسم المستخدم أو الاسم الظاهر أو المنصب...', refresh: 'تحديث',
     create: 'إضافة عضو جديد', username: 'اسم المستخدم', position: 'المنصب التنظيمي',
     createSubmit: 'إنشاء الحساب', creating: 'جارٍ إنشاء الحساب...', cancel: 'إلغاء',
-    account: 'العضو', status: 'حالة الحساب', role: 'الدور', actions: 'الإجراءات',
-    activeLabel: 'نشط', inactiveLabel: 'موقوف', suspended: 'معلّق',
+    account: 'العضو', accountStatus: 'حالة الحساب', membershipStatus: 'حالة العضوية', role: 'الدور', actions: 'الإجراءات',
+    activeLabel: 'نشط', inactiveLabel: 'غير نشط', suspended: 'معلّق', notAvailable: '—',
     activate: 'تفعيل', deactivate: 'إيقاف', reset: 'إعادة تعيين كلمة المرور',
     revoke: 'إلغاء الجلسات', noMembers: 'لا توجد نتائج مطابقة.', loading: 'جارٍ تحميل الأعضاء...',
     noAccess: 'ليس لديك صلاحية عرض الحسابات أو العضويات.', loadError: 'تعذر تحميل البيانات. حاول مرة أخرى.',
@@ -63,12 +63,12 @@ const words = {
   },
   en: {
     title: 'Member & Access Management', subtitle: 'Manage Training & Development Committee accounts and access status.',
-    total: 'Total members', active: 'Active accounts', inactive: 'Inactive accounts',
+    total: 'Total records', activeAccounts: 'Active accounts', inactiveAccounts: 'Inactive accounts', activeMemberships: 'Active memberships', inactiveMemberships: 'Inactive memberships',
     search: 'Search username, display name, or position...', refresh: 'Refresh',
     create: 'Add new member', username: 'Username', position: 'Organizational position',
     createSubmit: 'Create account', creating: 'Creating account...', cancel: 'Cancel',
-    account: 'Member', status: 'Account status', role: 'Role', actions: 'Actions',
-    activeLabel: 'Active', inactiveLabel: 'Inactive', suspended: 'Suspended',
+    account: 'Member', accountStatus: 'Account status', membershipStatus: 'Membership status', role: 'Role', actions: 'Actions',
+    activeLabel: 'Active', inactiveLabel: 'Inactive', suspended: 'Suspended', notAvailable: '—',
     activate: 'Activate', deactivate: 'Deactivate', reset: 'Reset password',
     revoke: 'Revoke sessions', noMembers: 'No matching members.', loading: 'Loading members...',
     noAccess: 'You do not have permission to view accounts or memberships.', loadError: 'Could not load the data. Try again.',
@@ -210,13 +210,14 @@ export default function MemberManagement({ language }: { language: Language }) {
     ].some(value => value.toLocaleLowerCase().includes(normalized)))
   }, [members, query])
 
-  const isMemberActive = (member: Member) => {
-    if (member.account && member.membership) return member.account.account_is_active && member.membership.membership_status === 'ACTIVE'
-    if (member.account) return member.account.account_is_active
-    return member.membership?.membership_status === 'ACTIVE'
-  }
-  const activeCount = members.filter(isMemberActive).length
-  const inactiveCount = members.length - activeCount
+  const activeCount = canViewAccounts
+    ? members.filter(member => member.account?.account_is_active === true).length
+    : members.filter(member => member.membership?.membership_status === 'ACTIVE').length
+  const inactiveCount = canViewAccounts
+    ? members.filter(member => member.account?.account_is_active === false).length
+    : members.filter(member => member.membership && member.membership.membership_status !== 'ACTIVE').length
+  const activeStatLabel = canViewAccounts ? t.activeAccounts : t.activeMemberships
+  const inactiveStatLabel = canViewAccounts ? t.inactiveAccounts : t.inactiveMemberships
 
   const createMember = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -369,8 +370,8 @@ export default function MemberManagement({ language }: { language: Language }) {
 
       <div className="mm-stats">
         <article><span>{t.total}</span><strong>{members.length}</strong></article>
-        <article><span>{t.active}</span><strong>{activeCount}</strong></article>
-        <article><span>{t.inactive}</span><strong>{inactiveCount}</strong></article>
+        <article><span>{activeStatLabel}</span><strong>{activeCount}</strong></article>
+        <article><span>{inactiveStatLabel}</span><strong>{inactiveCount}</strong></article>
       </div>
 
       {access && <div className="mm-access-summary">
@@ -422,11 +423,10 @@ export default function MemberManagement({ language }: { language: Language }) {
 
       {loading ? <p className="mm-loading">{t.loading}</p> : filteredMembers.length === 0 ? <p className="mm-empty">{t.noMembers}</p> : (
         <div className="mm-table-wrap"><table className="mm-table">
-          <thead><tr><th>{t.account}</th><th>{t.position}</th><th>{t.role}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead>
+          <thead><tr><th>{t.account}</th><th>{t.position}</th><th>{t.role}</th><th>{t.accountStatus}</th><th>{t.membershipStatus}</th><th>{t.actions}</th></tr></thead>
           <tbody>{filteredMembers.map(member => {
             const account = member.account
             const membership = member.membership
-            const active = isMemberActive(member)
             const protectedAdmin = membership?.role === 'ADMIN' && !access?.is_platform_super_admin
             const isSelf = member.user_id === access?.user_id
             const protectedAccount = Boolean(protectedAdmin || isSelf)
@@ -437,10 +437,11 @@ export default function MemberManagement({ language }: { language: Language }) {
               <td>{account ? <><strong>{displayName}</strong><small>@{account.username}</small></> : <strong>{displayName}</strong>}</td>
               <td>{membership ? positionName(membership.position) : '—'}</td>
               <td><div className="mm-role-list">{membership?.role ? <span className="mm-role">{roleName(membership.role)}</span> : '—'}</div></td>
-              <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : membershipStatus === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
+              <td>{account ? <span className={`mm-status ${account.account_is_active ? 'is-active' : 'is-inactive'}`}>{account.account_is_active ? t.activeLabel : t.inactiveLabel}</span> : t.notAvailable}</td>
+              <td>{membership ? <span className={`mm-status ${membershipStatus === 'ACTIVE' ? 'is-active' : 'is-inactive'}`}>{membershipStatus === 'ACTIVE' ? t.activeLabel : membershipStatus === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span> : t.notAvailable}</td>
               <td><div className="mm-row-actions">
-                {account && membership && !protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
-                {account && membership && !protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
+                {account && membership && !protectedAccount && account.account_is_active && membershipStatus === 'ACTIVE' && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
+                {account && membership && !protectedAccount && (!account.account_is_active || membershipStatus !== 'ACTIVE') && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
                 {account && !protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
                 {account && !protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
                 {membership && has('iam.roles.assign') && membershipStatus !== 'INACTIVE' && !isSelf && (membership.role !== 'ADMIN' || access?.is_platform_super_admin) && <div className="mm-role-change">
