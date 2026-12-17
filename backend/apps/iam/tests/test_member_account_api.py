@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.auditlog.models import AuditEvent
-from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
+from apps.iam.models import (CommitteeMembership, MembershipPermissionGrant, MembershipRole, OrganizationalPosition, Permission, Role)
 
 
 class MemberAccountManagementAPITests(TestCase):
@@ -487,3 +487,127 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
         self.assertFalse(self.admin.is_active)
+
+
+    def test_admin_changes_member_role_and_revokes_all_active_individual_grants(self):
+        permission = Permission.objects.get(code="training.attendance.manage")
+        grant = MembershipPermissionGrant.objects.create(
+            membership=self.member.committee_membership,
+            permission=permission,
+            effect=MembershipPermissionGrant.Effect.ALLOW,
+            reason="Temporary operational support",
+            granted_by=self.admin,
+        )
+        self._as(self.admin)
+
+        response = self.client.post(
+            f"/api/iam/accounts/{self.member.pk}/change-role/",
+            {"role_code": "DEPUTY_ADMIN"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["previous_role"], "MEMBER")
+        self.assertEqual(payload["current_role"], "DEPUTY_ADMIN")
+        self.assertEqual(payload["revoked_individual_grants_count"], 1)
+        self.assertEqual(payload["member"]["roles"], ["DEPUTY_ADMIN"])
+        self.assertEqual(payload["member"]["position"]["code"], "MEMBER")
+
+        assignments = MembershipRole.objects.filter(membership=self.member.committee_membership)
+        self.assertEqual(assignments.filter(revoked_at__isnull=True).count(), 1)
+        self.assertEqual(assignments.filter(revoked_at__isnull=True).get().role.code, "DEPUTY_ADMIN")
+        old_assignment = assignments.get(role__code="MEMBER")
+        self.assertIsNotNone(old_assignment.revoked_at)
+        self.assertEqual(old_assignment.revoked_by, self.admin)
+
+        grant.refresh_from_db()
+        self.assertIsNotNone(grant.revoked_at)
+        self.assertEqual(grant.revoked_by, self.admin)
+        grant_event = AuditEvent.objects.get(
+            event_code="iam.permission_grant.revoked",
+            target_id=str(grant.pk),
+        )
+        self.assertEqual(grant_event.actor, self.admin)
+        self.assertEqual(grant_event.metadata["revocation_reason"], "role_changed")
+        role_event = AuditEvent.objects.get(
+            event_code="iam.membership.role_changed",
+            target_id=str(self.member.committee_membership.pk),
+        )
+        self.assertEqual(role_event.actor, self.admin)
+        self.assertEqual(role_event.metadata["old_role_code"], "MEMBER")
+        self.assertEqual(role_event.metadata["new_role_code"], "DEPUTY_ADMIN")
+
+    def test_committee_admin_cannot_change_own_role_or_assign_admin(self):
+        self._as(self.admin)
+        self_change = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/change-role/",
+            {"role_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(self_change.status_code, 403)
+
+        promote = self.client.post(
+            f"/api/iam/accounts/{self.member.pk}/change-role/",
+            {"role_code": "ADMIN"},
+            format="json",
+        )
+        self.assertEqual(promote.status_code, 403)
+        self.assertEqual(self.member.committee_membership.role_assignments.filter(revoked_at__isnull=True).get().role.code, "MEMBER")
+
+    def test_committee_admin_cannot_change_an_admin_membership_role(self):
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
+        self._as(self.admin)
+
+        response = self.client.post(
+            f"/api/iam/accounts/{second_admin.pk}/change-role/",
+            {"role_code": "MEMBER"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_platform_super_admin_can_assign_admin_role_without_changing_position(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
+
+        response = self.client.post(
+            f"/api/iam/accounts/{self.member.pk}/change-role/",
+            {"role_code": "ADMIN"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["member"]["roles"], ["ADMIN"])
+        self.assertEqual(response.json()["member"]["position"]["code"], "MEMBER")
+
+    def test_deputy_cannot_change_member_roles(self):
+        self._as(self.deputy)
+        response = self.client.post(
+            f"/api/iam/accounts/{self.member.pk}/change-role/",
+            {"role_code": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_role_change_is_atomic_when_audit_write_fails(self):
+        self._as(self.admin)
+        with patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    f"/api/iam/accounts/{self.member.pk}/change-role/",
+                    {"role_code": "DEPUTY_ADMIN"},
+                    format="json",
+                )
+
+        assignments = MembershipRole.objects.filter(membership=self.member.committee_membership)
+        self.assertEqual(assignments.filter(revoked_at__isnull=True).count(), 1)
+        self.assertEqual(assignments.filter(revoked_at__isnull=True).get().role.code, "MEMBER")
