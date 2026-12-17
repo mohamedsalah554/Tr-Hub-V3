@@ -196,8 +196,16 @@ Permission code format: `<module>.<resource>.<action>`. Use only exact codes enu
 | id | BIGINT | Primary key |
 | role_id | BIGINT | FK to iam_role |
 | permission_id | BIGINT | FK to iam_permission |
+| effect | VARCHAR(8) | `ALLOW` or `DENY` |
+| reason | TEXT | Required for every change |
+| changed_by_id | BIGINT | FK to accounts_user |
+| created_at / updated_at | TIMESTAMPTZ | Required audit metadata |
 
-Constraint: unique (`role_id`, `permission_id`).
+Constraints and service rules:
+- One active customization per (`role_id`, `permission_id`); the active row stores exactly one effect. A new effect replaces the old active effect.
+- `ALLOW` adds an optional permission within the role's code-defined envelope; `DENY` disables an optional baseline permission. Mandatory permissions cannot be denied.
+- Removing the active customization restores baseline behavior; the old state/change remains in Audit Log.
+- Role customizations do not auto-expire; review every three months is an administrative reminder, not an access cutoff.
 
 Approved target-design note (2026-12-17): the project owner approved a hybrid role-permission model. `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. A database row must never grant a permission outside the role-specific code-defined envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability. Platform Super Admin remains separately resolved and is not customizable through committee role rows.
 
