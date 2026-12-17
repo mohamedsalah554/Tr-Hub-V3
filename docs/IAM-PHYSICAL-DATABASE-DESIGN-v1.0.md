@@ -179,11 +179,11 @@ Constraints and service rules:
 - One active customization per (`role_id`, `permission_id`); the active row stores exactly one effect. A new effect replaces the old active effect.
 - `ALLOW` adds an optional permission within the role's code-defined envelope; `DENY` disables an optional baseline permission. Mandatory permissions cannot be denied.
 - Removing the active customization restores baseline behavior; the old state/change remains in Audit Log.
-- Role customizations do not auto-expire; review every three months is an administrative reminder, not an access cutoff.
+- Role customizations do not auto-expire. No quarterly review reminder or review workflow is included in the approved scope.
 
 Approved target-design note (2026-12-17): the project owner approved a hybrid role-permission model. `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. A database row must never grant a permission outside the role-specific code-defined envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability. Platform Super Admin remains separately resolved and is not customizable through committee role rows.
 
-Current implementation note: the model and unique constraint exist, but the current resolver still uses `ROLE_BASELINES` and does not read `RolePermission` rows. The approved hybrid behavior is not yet implemented. The complete customization semantics, role envelopes, mandatory permissions, authorized managers, immediate activation, quarterly review, and audit requirements are approved in `docs/DECISIONS-BASELINE.md`. These are target requirements; any schema/model migration and resolver change still require separate scoped approval.
+Current implementation note: the `RolePermission` model, uniqueness/effect/reason constraints, migration `0004_hybrid_role_permissions.py`, resolver integration, and role-customization APIs are merged. Membership-specific grant APIs and precedence are also implemented. The membership end-detail fields and migration `0005_membership_end_details.py` were merged in PR #34. These are repository/source facts only; no production migration is confirmed. No quarterly review reminder/workflow or expiry-specific background process is included in the current scope.
 
 ### `iam_membershippermissiongrant`
 
@@ -289,7 +289,7 @@ The checklist below records design approval, not production deployment or comple
 | Area | Verified in merged source | Remaining verification / work |
 |---|---|---|
 | Custom user fields | `session_version` (positive integer) and `must_change_password` are present; email field is removed. | Verify production migration state independently; verify complete session-version enforcement and forced-change restrictions end to end. |
-| Membership | One-to-one user relation and existing status behavior are retained; structured end-detail fields and constraints are being added. | Verify reason validation, end metadata persistence, audit rollback, migration consistency, and reactivation clearing behavior. |
+| Membership | One-to-one user relation, existing status behavior, structured end-detail fields, validation constraints, and end metadata are merged. | Verify production migration state separately; source tests and CI cover API validation, audit rollback, and reactivation clearing behavior. |
 | Leadership seats | Nullable unique leadership-position slot is modeled for the four leadership positions; ordinary members do not occupy a slot. | Verify backfill/migration behavior and concurrency handling in the deployed database. |
 | Roles and permissions | Role, membership-role, permission, role-permission, and member-specific grant models are present. | Verify full permission catalog, authorization semantics, expiry handling, and all required indexes/constraints. |
 | Audit integration | Append-only AuditEvent model and service foundations are merged. | Verify complete event coverage, transactional behavior, and operational review requirements. |
@@ -307,9 +307,9 @@ The checklist below records design approval, not production deployment or comple
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 - [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
-- [ ] Complete structured membership end-detail fields, validation, API/UI capture, audit coverage, and migration under the approved implementation scope.
+- [x] Complete structured membership end-detail fields, validation, API/UI capture, audit coverage, and migration in PR #34.
 - [x] Approve the hybrid role-permission model: immutable code-defined `ROLE_BASELINES` guardrails with controlled database customization through `RolePermission`.
-- [x] Approve detailed hybrid customization policy, role envelopes, mandatory permissions, manager authority, precedence, immediate activation, quarterly review, and audit rules.\n- [ ] Implement the approved hybrid resolver/API/UI only after separate scoped code/database approval; current authorization still uses static role baselines.
+- [x] Approve detailed hybrid customization policy, role envelopes, mandatory permissions, manager authority, precedence, immediate activation, and audit rules (excluding quarterly review automation).\n- [x] Implement the hybrid resolver, role-customization APIs, individual-grant APIs, audit integration, and migration in PR #32.\n- [ ] Complete the role-customization and individual-grant management UI and remaining acceptance tests.
 
 **Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
 
@@ -330,9 +330,9 @@ This section records the project owner's completed policy decisions. It supersed
 - Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
 - Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
 - Deputy Admin and Member cannot manage role customizations or individual grants.
-- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Individual grants require a mandatory reason and are audited when created, changed, or revoked. The API accepts optional timezone-aware `expires_at`; expired grants are ignored by authorization. No separate scheduled expiry workflow or expiry-specific audit event is included in the current scope. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
 - Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
-- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+- Role customizations do not expire automatically. A quarterly review reminder, review workflow, and review-outcome audit process are not part of the currently approved scope.
 
 ### Effective-permission precedence
 1. Authentication, account status, active membership, and other access prerequisites must pass.
@@ -344,4 +344,4 @@ This section records the project owner's completed policy decisions. It supersed
 - Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
 
 ### Implementation boundary
-These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
+These authorization semantics are implemented in merged Backend code: the server-side resolver applies `ROLE_BASELINES`, code-defined role envelopes, `RolePermission`, and membership-specific grants. Role-customization, individual-grant, and role-transition APIs are present with audit integration. Migrations are merged in repository history; production migration state is not verified or authorized by this document.
