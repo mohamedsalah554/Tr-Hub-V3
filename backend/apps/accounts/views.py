@@ -47,7 +47,6 @@ class LoginView(APIView):
             # SessionMiddleware normally saves after the view returns. Persist now
             # so the DB-backed session row rolls back if audit persistence fails.
             request.session.save()
-            request.session.modified = False
             record_event(
                 event_code="auth.login.succeeded",
                 actor=user,
