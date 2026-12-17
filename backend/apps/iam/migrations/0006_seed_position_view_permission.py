@@ -20,7 +20,10 @@ def reverse_seed_position_view_permission(apps, schema_editor):
     # Keep the catalog row if role customizations already reference it.
     Permission = apps.get_model("iam", "Permission")
     RolePermission = apps.get_model("iam", "RolePermission")
-    if not RolePermission.objects.filter(permission__code="iam.positions.view").exists():
+    MembershipPermissionGrant = apps.get_model("iam", "MembershipPermissionGrant")
+    has_role_customization = RolePermission.objects.filter(permission__code="iam.positions.view").exists()
+    has_member_grant = MembershipPermissionGrant.objects.filter(permission__code="iam.positions.view").exists()
+    if not has_role_customization and not has_member_grant:
         Permission.objects.filter(code="iam.positions.view").delete()
 
 
