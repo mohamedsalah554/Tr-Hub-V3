@@ -130,14 +130,9 @@ export default function AccessPolicyManagement({ language, access, members }: {
       const data = await response.json() as RolePolicy
       setPolicy(data)
       setPermissionCode(current => current && data.envelope.includes(current) ? current : '')
-      setRoleEffect(current => {
-        const selected = customizationMap.get(permissionCode)
-        if (selected && selected.permission_code === permissionCode) return selected.effect
-        return data.baseline.includes(permissionCode) ? 'DENY' : 'ALLOW'
-      })
     } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed) }
     finally { setPolicyLoading(false) }
-  }, [canViewRoles, roleCode, t.failed, customizationMap, permissionCode])
+  }, [canViewRoles, roleCode, t.failed])
 
   const loadGrants = useCallback(async () => {
     if (!canViewGrants || !selectedMembershipId) { setGrantList(null); return }
@@ -153,6 +148,10 @@ export default function AccessPolicyManagement({ language, access, members }: {
 
   useEffect(() => { void loadPolicy() }, [loadPolicy])
   useEffect(() => { void loadGrants() }, [loadGrants])
+  useEffect(() => {
+    if (!permissionCode || !policy) return
+    setRoleEffect(customizationMap.get(permissionCode)?.effect ?? (policy.baseline.includes(permissionCode) ? 'DENY' : 'ALLOW'))
+  }, [permissionCode, policy, customizationMap])
   useEffect(() => {
     let active = true
     if (!selectedRole || !canViewRoles) { setGrantEnvelope([]); return }
