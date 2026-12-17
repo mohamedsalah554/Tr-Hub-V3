@@ -3,17 +3,25 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 type Language = 'ar' | 'en'
 type Position = { code: string; name_ar: string; name_en: string }
-type Member = {
-  id: number
+type Account = {
   user_id: number
   username: string
-  display_name: string
   account_is_active: boolean
-  membership_status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+  must_change_password: boolean
+}
+type Membership = {
+  membership_id: number
+  user_id: number
   position: Position
-  roles: string[]
-  created_at: string
-  updated_at: string
+  membership_status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+  role: string | null
+  joined_at: string
+  ended_at: string | null
+}
+type Member = {
+  user_id: number
+  account?: Account
+  membership?: Membership
 }
 type Access = {
   user_id: number
@@ -34,7 +42,7 @@ const words = {
     activeLabel: 'نشط', inactiveLabel: 'موقوف', suspended: 'معلّق',
     activate: 'تفعيل', deactivate: 'إيقاف', reset: 'إعادة تعيين كلمة المرور',
     revoke: 'إلغاء الجلسات', noMembers: 'لا توجد نتائج مطابقة.', loading: 'جارٍ تحميل الأعضاء...',
-    noAccess: 'ليس لديك صلاحية عرض حسابات الأعضاء.', loadError: 'تعذر تحميل البيانات. حاول مرة أخرى.',
+    noAccess: 'ليس لديك صلاحية عرض الحسابات أو العضويات.', loadError: 'تعذر تحميل البيانات. حاول مرة أخرى.',
     createError: 'تعذر إنشاء الحساب.', actionError: 'تعذر تنفيذ الإجراء.',
     confirmActivate: 'هل تريد تفعيل هذا الحساب؟', confirmReset: 'إعادة تعيين كلمة المرور وإنهاء الجلسات الحالية؟',
     endTitle: 'بيانات إنهاء العضوية', endReason: 'سبب انتهاء العضوية', endDecisionNumber: 'رقم القرار الإداري (اختياري)',
@@ -63,7 +71,7 @@ const words = {
     activeLabel: 'Active', inactiveLabel: 'Inactive', suspended: 'Suspended',
     activate: 'Activate', deactivate: 'Deactivate', reset: 'Reset password',
     revoke: 'Revoke sessions', noMembers: 'No matching members.', loading: 'Loading members...',
-    noAccess: 'You do not have permission to view member accounts.', loadError: 'Could not load the data. Try again.',
+    noAccess: 'You do not have permission to view accounts or memberships.', loadError: 'Could not load the data. Try again.',
     createError: 'Could not create the account.', actionError: 'Could not complete the action.',
     confirmActivate: 'Activate this account?', confirmReset: 'Reset the password and end current sessions?',
     endTitle: 'Membership end details', endReason: 'Membership end reason', endDecisionNumber: 'Administrative decision number (optional)',
@@ -123,8 +131,10 @@ export default function MemberManagement({ language }: { language: Language }) {
   const [endNotes, setEndNotes] = useState('')
 
   const has = useCallback((code: string) => Boolean(access?.permissions.includes(code)), [access])
-  const canView = has('iam.accounts.view')
-  const canCreate = has('iam.accounts.create') && has('iam.positions.assign')
+  const canViewAccounts = has('iam.accounts.view')
+  const canViewMemberships = has('iam.memberships.view')
+  const canView = canViewAccounts || canViewMemberships
+  const canCreate = has('iam.accounts.create') && has('iam.positions.assign') && has('iam.positions.view')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -134,34 +144,57 @@ export default function MemberManagement({ language }: { language: Language }) {
       if (!accessResponse.ok) throw await responseError(accessResponse, t.loadError)
       const currentAccess = await accessResponse.json() as Access
       setAccess(currentAccess)
-      if (!currentAccess.permissions.includes('iam.accounts.view')) {
-        setMembers([])
-        return
+
+      const accountRequest = currentAccess.permissions.includes('iam.accounts.view')
+        ? fetch('/api/iam/accounts/', { credentials: 'include' }) : Promise.resolve(null)
+      const membershipRequest = currentAccess.permissions.includes('iam.memberships.view')
+        ? fetch('/api/iam/memberships/?page_size=100&page=1', { credentials: 'include' }) : Promise.resolve(null)
+      const positionsRequest = currentAccess.permissions.includes('iam.positions.view')
+        ? fetch('/api/iam/positions/', { credentials: 'include' }) : Promise.resolve(null)
+      const [accountResponse, membershipResponse, positionsResponse] = await Promise.all([accountRequest, membershipRequest, positionsRequest])
+
+      const accountRows: Account[] = []
+      if (accountResponse) {
+        if (!accountResponse.ok) throw await responseError(accountResponse, t.loadError)
+        const data = await accountResponse.json() as { results: Account[] }
+        accountRows.push(...data.results)
       }
-      const requests: Promise<Response>[] = [
-        fetch('/api/iam/accounts/', { credentials: 'include' }),
-      ]
-      if (currentAccess.permissions.includes('iam.positions.view')) {
-        requests.push(fetch('/api/iam/positions/', { credentials: 'include' }))
+
+      const membershipRows: Membership[] = []
+      if (membershipResponse) {
+        if (!membershipResponse.ok) throw await responseError(membershipResponse, t.loadError)
+        const firstPage = await membershipResponse.json() as { count: number; results: Membership[] }
+        membershipRows.push(...firstPage.results)
+        const pageCount = Math.ceil(firstPage.count / 100)
+        for (let page = 2; page <= pageCount; page += 1) {
+          const response = await fetch('/api/iam/memberships/?page_size=100&page=' + page, { credentials: 'include' })
+          if (!response.ok) throw await responseError(response, t.loadError)
+          const data = await response.json() as { results: Membership[] }
+          membershipRows.push(...data.results)
+        }
       }
-      const responses = await Promise.all(requests)
-      if (!responses[0].ok) throw await responseError(responses[0], t.loadError)
-      const list = await responses[0].json() as { results: Member[] }
-      setMembers(list.results)
-      setRoleDrafts(Object.fromEntries(list.results.map(member => [member.user_id, member.roles[0] ?? ''])))
-      if (responses[1] && !responses[1].ok) throw await responseError(responses[1], t.loadError)
-      if (responses[1]) {
-        const data = await responses[1].json() as { results: Position[] }
+
+      const rows = new Map<number, Member>()
+      for (const account of accountRows) rows.set(account.user_id, { user_id: account.user_id, account })
+      for (const membership of membershipRows) {
+        const row = rows.get(membership.user_id) ?? { user_id: membership.user_id }
+        row.membership = membership
+        rows.set(membership.user_id, row)
+      }
+      const mergedRows = [...rows.values()].sort((a, b) => a.user_id - b.user_id)
+      setMembers(mergedRows)
+      setRoleDrafts(Object.fromEntries(mergedRows.map(member => [member.user_id, member.membership?.role ?? ''])))
+
+      if (positionsResponse) {
+        if (!positionsResponse.ok) throw await responseError(positionsResponse, t.loadError)
+        const data = await positionsResponse.json() as { results: Position[] }
         setPositions(data.results)
         setNewPosition(current => current || (currentAccess.is_platform_super_admin ? data.results[0]?.code : data.results.find(position => !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code))?.code) || '')
-      }
+      } else { setPositions([]) }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.loadError)
-    } finally {
-      setLoading(false)
-    }
+    } finally { setLoading(false) }
   }, [t.loadError])
-
   useEffect(() => { void load() }, [load])
 
   const filteredMembers = useMemo(() => {
