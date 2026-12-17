@@ -1,42 +1,56 @@
 # Foundation & IAM Acceptance Matrix v1.0
 
-**Status:** Assessment baseline — not an acceptance sign-off  
+**Status:** Current implementation assessment — not an acceptance sign-off  
+**Assessment date:** 2026-12-18  
 **Baseline branch:** `main`  
-**Baseline commit:** `f67f5a63305b2b0160c435a45df76a5854d3773d`  
+**Baseline commit:** `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310`  
 **Scope:** Current Foundation, Accounts, IAM, and Audit Log implementation in TR Hub V3.
 
-This document records what is present in the repository, what is covered by existing tests, and what remains before Foundation & IAM can be accepted. It does not authorize production changes, database changes, or a change to approved authorization semantics.
+This document distinguishes approved design, repository implementation, automated test evidence, and acceptance status. A design decision being approved does not mean its capability is implemented or accepted. This matrix does not authorize production changes, database changes, or changes to approved authorization semantics.
 
 ## 1. Evidence reviewed
 
-The assessment inspected the current `main` versions of:
+The implementation assessment is based on the repository's current `main` branch at `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310` and the following source:
 
-- `backend/apps/iam/catalog.py`, `policy.py`, `authorization.py`, `api_permissions.py`, `views.py`, `policy_views.py`, `access_views.py`, `bootstrap_views.py`, `models.py`, and `urls.py`.
-- IAM tests: policy, catalog, legacy permission facade, models, current access, member-account API, bootstrap API/command, leadership positions, and last-admin concurrency.
-- Accounts: models, views, security, middleware, URLs, authentication tests, and password lifecycle tests.
-- Foundation: settings, status endpoint, and tests.
+- IAM: `backend/apps/iam/catalog.py`, policy and authorization modules, API views/routes, models, and IAM tests.
+- Accounts: account models, views, security/middleware, authentication routes, and lifecycle tests.
 - Audit Log: models, views, services, and API tests.
-- Frontend application shell, login/bootstrap flows, theme provider, and frontend package scripts.
+- Foundation backend: `backend/apps/foundation/apps.py`, `views.py`, `urls.py`, and `tests.py`.
+- Backend configuration: `backend/config/settings.py`.
+- Frontend: `frontend/src/App.tsx`, `frontend/src/theme/ThemeProvider.tsx`, `frontend/src/styles.css`, and `frontend/package.json`.
+- Repository app inventory: `backend/apps/` currently contains `accounts`, `auditlog`, `foundation`, and `iam`; the nine business modules are not present in the backend app tree at this baseline.
 
-CI evidence at this baseline: post-merge Main workflow run [#50031589071](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/50031589071), after PR #34, completed successfully for Backend and Frontend. Backend checks include Django checks, migration consistency, and backend tests; Frontend verifies the TypeScript/Vite production build. The frontend package scripts do not define a dedicated frontend test command.
+### CI evidence
+
+Post-merge Main workflow run [#309](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/50158311223), on commit `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310`, completed successfully on 2026-12-17:
+- Backend job: Django system checks, migration consistency check, and backend test suite all passed.
+- Frontend job: `npm run build` (TypeScript/Vite production build) passed.
+- The frontend package scripts currently define `dev`, `build`, and `preview`; no dedicated frontend test or lint script is defined.
+
+CI success verifies the commands that ran. It does not prove production deployment, production migration state, complete Foundation acceptance, or UI behavior not covered by automated tests.
 
 ## 2. Acceptance status summary
 
-| Area | Current status | Acceptance decision |
+| Area | Current repository status | Acceptance decision |
 |---|---|---|
-| Permission catalog and pure policy resolution | Implemented; substantial unit/parity coverage exists | Partial pass; add missing edge-case tests |
+| Permission catalog and pure policy resolution | Implemented; substantial unit/parity coverage exists | Partial pass; retain remaining IAM edge-case gates |
 | Platform Super Admin separation | Implemented and API-tested | Pass for current behavior |
 | Committee account creation/bootstrap | Implemented and API-tested | Pass for current behavior |
-| Account activate/deactivate/reset/revoke actions | Implemented; meaningful API/security tests exist | Partial pass; complete action/permission matrix |
-| Role assignment and revocation management | `POST /api/iam/accounts/{id}/change-role/` replaces the active role, revokes prior individual grants, and audits the transition; Members Management UI exposes role change | Backend/API and current UI implemented; full role-by-role acceptance remains |
-| Role customization management | GET/PUT/DELETE role-permission APIs enforce envelopes and manager boundaries; changes are audited | Backend/API and dedicated management UI implemented (PR #38); final review adds explicit GET authorization coverage |
-| Individual permission grant/revoke management | GET/POST/DELETE membership-grant APIs enforce scope, reason, envelope, expiry validation, and audit events | Backend/API and dedicated management UI implemented (PR #38); final review covers inactive-membership history and revocation |
-| Permission catalog read APIs | Role customization GET exposes baseline, envelope, and current customizations; membership grant GET exposes that member's grants; no standalone full permission-catalog endpoint exists | Sufficient for the approved role-customization and grant-management UI; no separate full-catalog endpoint is currently required |
+| Account activate/deactivate/reset/revoke actions | Implemented; meaningful API/security tests exist | Partial pass; retain account-action acceptance gates |
+| Role assignment and revocation management | Role-change API replaces the active role, revokes prior individual grants, and audits the transition; Members Management UI exposes role change | Backend/API and current UI implemented; full role-by-role acceptance remains |
+| Role customization management | GET/PUT/DELETE role-permission APIs enforce envelopes and manager boundaries; changes are audited | Backend/API and dedicated management UI implemented; see IAM test matrix |
+| Individual permission grant/revoke management | Grant APIs enforce scope, reason, envelope, expiry validation, and audit events | Backend/API and dedicated management UI implemented; see IAM test matrix |
+| Permission catalog read APIs | Role customization GET exposes baseline, envelope, and current customizations; membership grant GET exposes that member's grants | Sufficient for approved management UI; no separate full-catalog endpoint currently required |
 | Membership end details | Structured end fields, reason validation, API/UI capture, audit metadata, and migration are merged in PR #34 | Implemented in source and covered by CI; production migration status is unverified and not authorized |
-| Foundation configuration | Environment/settings and public status endpoint exist; no protected settings management API found | Partial |
-| Audit Log | Append-only model, scoped read API, and tests exist | Partial pass; expand invariants and access matrix |
-| Frontend shell, localization, themes | Login/bootstrap and light/dark provider exist | Partial; needs screen-level responsive/RTL/LTR acceptance |
-| Full cross-module permission enforcement | Business modules are not yet implemented in the backend app tree | Not testable yet |
+| Foundation app and public status | Django Foundation app is installed; public status endpoint and focused tests exist | Narrow status/configuration checks pass; this does not constitute full Foundation acceptance |
+| System Settings | No Foundation setting registry/models, override persistence, or protected settings-management routes found | Not implemented; design approved, technical implementation pending |
+| Localization and preferences | Arabic/English and Cairo timezone configured and tested server-side; frontend language is React state in `App.tsx` | Partial; account persistence, shared translation resolver, complete formatting service, and full UI acceptance are not evidenced |
+| Theme Management | Frontend provider supports Light/Dark toggle, localStorage, and system-preference fallback | Partial; explicit System mode, account persistence, complete token coverage, and visual acceptance remain |
+| Shared Application Shell | Initial login, top bar, dashboard and Members Management view exist | Partial; approved global sidebar/navigation, Modules hub, Command Center, My Tasks, profile/notification areas, and shared states are not complete |
+| Notifications and Error Handling | No notification domain/app, Notification Center, retention process, or common error-response implementation found in reviewed Foundation tree | Not implemented / not accepted |
+| Reference Data Management | Permission catalog entries exist; no Foundation reference-data models, service, or management routes found | Not implemented; design approved, technical implementation pending |
+| Accessibility and Responsive | Responsive CSS exists, including a mobile breakpoint at 760px; no dedicated frontend test command exists | Partial; approved breakpoints and all 15 acceptance areas are not demonstrated |
+| Cross-module Foundation integration | Backend app tree contains Accounts, Audit Log, Foundation, and IAM; business modules are not present | Not assessable yet; module integration acceptance is deferred until modules exist |
 
 ## 3. Current API surface and permission mapping
 
@@ -155,19 +169,122 @@ The matrix describes the approved role model and the current implementation inte
 
 ## 6. Foundation acceptance matrix
 
-| Capability | Current evidence | Required acceptance |
-|---|---|---|
-| Runtime configuration | Django settings, required production secret, DB URL/local configuration | Validate missing secrets, invalid config, and safe production defaults |
-| Locale/timezone | Arabic default, English available, Africa/Cairo timezone | Verify language switching and date/number formatting in rendered screens |
-| Public status | `/api/foundation/status/` returns non-sensitive metadata | Confirm no secrets, environment details, or private configuration leak |
-| Protected settings | Permission catalog only; no management route found | Implement later with explicit read/manage authorization and audit trail |
-| Reference data | Permission catalog only; no reference-data route found | Implement later with CRUD validation and authorization |
-| Security settings | Platform-only permission exists; no settings route found | Keep separate from Committee Admin; test Platform Super Admin only |
-| Shared application shell | Initial app/login/bootstrap UI exists | Complete authenticated navigation, loading, empty, error, and forbidden states |
-| Localization direction | Arabic/English configuration exists | Verify full RTL and LTR layout, controls, tables, dialogs, and validation messages |
-| Theme | Light/dark ThemeProvider exists | Verify persistence, system fallback, contrast, and all component states |
-| Responsive behavior | Build succeeds; no dedicated frontend test script | Test mobile and desktop breakpoints and keyboard/accessibility basics |
-| Frontend automated tests | Build only in current package scripts | Add a test strategy and automated coverage before UI acceptance |
+### 6.1 Status definitions
+
+- **Verified (narrow):** source and an existing automated test/CI run demonstrate the specific behavior stated. This is not blanket acceptance of the broader capability.
+- **Partial:** some implementation exists, but one or more approved behaviors, persistence rules, integrations, or acceptance tests are missing.
+- **Not implemented:** no corresponding implementation was found in the reviewed repository paths.
+- **Not assessable yet:** acceptance depends on business modules or integrations that are not present at this baseline.
+- **Design approved:** the logical behavior is approved in `FOUNDATION-LOGICAL-DESIGN-v1.0.md`; this status does not imply implementation.
+
+### 6.2 Part 00 — Scope and Architecture
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Foundation application registration | `FoundationConfig` is installed in Django | Verified (narrow) | Retain app-registration regression test |
+| Shared Foundation service architecture | Foundation currently exposes a basic status view; no shared service layer for the approved domains was found | Partial | Implement the approved layered architecture and service ownership boundaries |
+| Module ownership boundaries | Business modules are not present in the backend app tree | Not assessable yet | Verify modules consume shared Foundation contracts without duplicating or directly mutating Foundation-owned data |
+| IAM authority boundary | Foundation permission codes are present in IAM catalog; no separate Foundation authorization engine found | Partial | Verify all future Foundation protected routes delegate authorization to IAM and never duplicate policy evaluation |
+
+### 6.3 Part 01 — System Settings Management
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Code-defined SettingDefinition registry | No Foundation setting-definition registry was found | Not implemented | Definitions, defaults, types, validation, namespace and owner must be Baseline-defined |
+| Database SettingOverride persistence | No Foundation settings models/override persistence found | Not implemented | Persist only approved overrides; absent override resolves to Baseline default |
+| Central settings service and API | No protected settings management routes found | Not implemented | Implement approved list/category/detail/update/reset API surface and shared consumption service |
+| Setting validation and application policy | No implementation found | Not implemented | Validate declared data type and constraints; enforce IMMEDIATE, REFRESH_REQUIRED, or RESTART_REQUIRED |
+| Permissions | IAM catalog contains `foundation.settings.view`, `foundation.settings.manage`, and `foundation.security.manage` | Verified (catalog only) | Protected endpoints must enforce `settings.manage` and require `security.manage` additionally for security-sensitive settings |
+| Audit and cache consistency | No settings override operation exists to exercise these controls | Not implemented | Use central Audit Log; prove cache refresh/invalidation after successful change |
+| Environment secrets separation | Runtime configuration exists in Django settings/environment | Partial | Prove secrets and environment-only configuration cannot be read or changed through application settings UI |
+
+### 6.4 Part 02 — Localization and User Preferences
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Supported languages and defaults | Django config defines Arabic default and Arabic/English; Foundation tests assert these values | Verified (narrow) | Retain tests and verify every module supplies both language resources |
+| Server locale middleware and timezone | `LocaleMiddleware`, `Africa/Cairo`, and `USE_TZ=True` are configured | Verified (narrow) | Test localized requests and UTC storage/Cairo display behavior |
+| Central Translation Engine and fallback | Frontend strings are held in a `copy` object in `App.tsx`; no shared resolver/resource architecture was found | Partial | Implement shared resolver, Arabic fallback, module-owned source translation files, and duplicate/missing/empty-key CI checks |
+| User language persistence | Frontend language is held in React state and toggled in the UI; no account preference persistence was found | Partial | Persist per-user preference in database, load on login, restore Arabic on logout, and test cross-device behavior |
+| Immediate language and direction change | App applies `dir` based on current language state | Partial | Verify full RTL/LTR behavior across shell, forms, tables, dialogs, validation and all modules without reload |
+| Date/time/number/currency formatting service | Django timezone is configured; no centralized frontend formatting service was found | Partial | Implement and test Gregorian dates, 12-hour time, Western digits, EGP default, and Cairo display |
+| localStorage role | No authoritative account preference service was found | Not implemented | Keep localStorage as temporary cache only; database remains source of truth |
+
+### 6.5 Part 03 — Theme Management
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Light and Dark rendering | `ThemeProvider` sets `data-theme`; CSS includes dark-theme selectors | Partial | Verify all shared components and screens in both themes |
+| System mode | Provider follows `prefers-color-scheme` when no saved local value exists, but its public mode type is only `light | dark` | Partial | Add explicit `system` preference mode and test live device preference changes |
+| Theme preference persistence | Current preference is stored in localStorage | Partial | Persist signed-in preference in database; localStorage is cache only; logout returns to System |
+| Centralized Design Tokens | CSS variables/theme selectors exist, but a complete approved token inventory and module-wide consumption were not evidenced | Partial | Define token specification and eliminate unjustified hardcoded colors |
+| Theme state and visual quality | No dedicated frontend visual/component test suite found | Not accepted | Test contrast, focus/hover/disabled/loading states, no data loss, and no disruptive flash on theme change |
+
+### 6.6 Part 04 — Shared Application Shell
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Global header | Initial top bar and language control exist | Partial | Implement approved logo, sidebar toggle, title/breadcrumbs, notifications, language, theme, and profile controls |
+| Global sidebar and responsive drawer | No approved global sidebar/navigation implementation found in reviewed `App.tsx` | Not implemented | Implement desktop expanded/collapsed, tablet compact/expanded, and mobile drawer behavior |
+| Modules page and internal navigation boundary | Current UI exposes dashboard and Members Management; nine-module hub is not present | Partial | Implement Modules landing page and keep module internal navigation owned by each module |
+| Command Center and My Tasks | No approved aggregate views found | Not implemented | Implement Command Center and aggregate My Tasks without creating a separate domain module |
+| Administration navigation and IAM visibility | Members Management view exists; complete approved Administration group and permission-filtered navigation not evidenced | Partial | Implement System Settings, User & Access Management, Audit Log, and Reference Data entries with IAM-controlled visibility |
+| Shared application states | Auth loading and error feedback exist in the initial app; full reusable state components were not found | Partial | Provide shared Loading, Empty, Error, Access Denied, Page Not Found, and Session Expired states |
+| Shell responsive and RTL/LTR behavior | App root direction follows language; responsive CSS exists | Partial | Verify all shell layouts at approved breakpoints and both directions |
+
+### 6.7 Part 05 — Notifications and Error Handling
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| In-App Notification domain and persistence | No notification app/models found in current backend app tree | Not implemented | Implement Foundation-owned storage, recipient isolation, read state and delivery availability |
+| Notification types, priority and lifecycle | No implementation found | Not implemented | Enforce approved types, priorities and CREATED → VALIDATED → STORED → DELIVERED → READ lifecycle |
+| Notification Center | No notification center in reviewed frontend shell | Not implemented | Implement All/Unread, unread count, sorting, mark-read, filters and pagination |
+| Retention and reliability | No 90-day retention process or idempotency mechanism found | Not implemented | Implement approved retention and duplicate-prevention behavior; prove stored notifications survive offline periods |
+| Notification authorization | No notification endpoints exist to test | Not implemented | Enforce per-recipient ownership on every read/update and re-check IAM for linked destinations |
+| Error classification and response envelope | No shared Foundation error contract with code/message/details/correlation_id/timestamp was found | Not implemented | Implement common response contract and HTTP status mapping; modules retain business error ownership |
+| Toast and global feedback | Some local UI error/loading feedback exists; no complete shared feedback service was found | Partial | Implement shared localized Success/Error/Warning/Info feedback and page-level complex error handling |
+| Logging and monitoring integration | Central Audit Log exists for audited business/admin actions; Foundation-wide technical logging/correlation integration was not established by inspected Foundation files | Partial | Integrate technical logs and Correlation ID without creating a parallel Audit Log or logging secrets |
+
+### 6.8 Part 06 — Reference Data Management
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| General reference data models/groups | No Foundation reference-data models or group/item service found | Not implemented | Implement stable IDs, scoped codes, group ownership and approved fields |
+| Classification and ownership | Logical design defines five shared categories and excludes IAM/module domain data | Design approved | Verify actual data ownership and prevent domain-data leakage into Foundation |
+| Management operations | No reference-data management routes or UI found | Not implemented | Implement create/view/update/activate/deactivate/reorder/search/filter/usage; no physical delete |
+| Permissions | IAM catalog contains `foundation.references.view` and `foundation.references.manage` | Verified (catalog only) | Enforce both permissions through IAM on all corresponding APIs |
+| Validation and integrity | No implementation found | Not implemented | Test code normalization, uniqueness, names, images, active-state restrictions, relationships and historical retention |
+| API, cache and audit | No reference-data API/service/cache integration found | Not implemented | Implement shared API, centralized cache invalidation and central Audit Log before/after records |
+| Management UI and localization/theme | No Reference Data Management UI found | Not implemented | Implement overview, categories, groups, items, forms, details and history with responsive/RTL/LTR/theme support |
+
+### 6.9 Part 07 — Accessibility and Responsive Experience
+
+| Acceptance area | Current evidence | Status | Required acceptance |
+|---|---|---|---|
+| Approved breakpoints | Current stylesheet includes a mobile media query at 760px; no 768px/1024px shared breakpoint system was evidenced | Partial | Implement Mobile <768px, Tablet 768–1023px, Desktop ≥1024px consistently |
+| Responsive components and data presentation | CSS adapts initial landing/login/member screens; full cross-module tables/cards/forms/charts behavior is not implemented | Partial | Verify approved component behavior and preserve all essential data/actions |
+| Responsive forms and inputs | Login/member forms exist with mobile CSS; no complete Foundation form contract | Partial | Verify field order, labels, validation, data retention, file controls and mobile input behavior |
+| Modals, drawers and overlays | No comprehensive shared overlay system evidenced | Not accepted | Verify viewport fit, RTL/LTR, Escape behavior, background interaction and state preservation |
+| Navigation and touch | No complete shared navigation system evidenced | Not accepted | Verify touch targets, no Hover-only actions, menu placement, and mobile close behavior |
+| Charts and visualization | No shared chart system or chart acceptance tests evidenced | Not assessable yet | When chart-bearing modules exist, verify responsive charts and tabular alternatives |
+| Interaction and keyboard behavior | Some native controls and focus styling exist; no complete keyboard acceptance suite | Partial | Verify logical Tab order, visible Focus, labels, non-color-only states, and touch interaction |
+| Loading and performance experience | Loading feedback exists in initial flows; no Foundation-wide performance budgets or UI tests found | Partial | Verify progressive loading, layout stability, error recovery and preservation of page state |
+| Cross-module responsive/accessibility acceptance | Business modules are not present | Not assessable yet | Run shared acceptance suite against all nine modules as they are delivered |
+| Automated frontend acceptance | `frontend/package.json` has no dedicated test/lint script; CI runs production build | Not accepted | Add an approved frontend test strategy and automate stable responsive/UI regression checks; retain manual usability checks where needed |
+
+### 6.10 Foundation acceptance gates
+
+Foundation must not be declared accepted as a whole until:
+1. Every Foundation Part has implementation evidence mapped to its approved logical design.
+2. Required backend APIs enforce IAM permissions server-side.
+3. User language and theme preferences follow the approved persistence and fallback rules.
+4. The shared application shell implements the approved navigation and common states.
+5. Notification and reference-data capabilities meet their security, integrity, retention, and audit requirements.
+6. RTL/LTR, Light/Dark, and responsive checks pass at the approved breakpoints.
+7. Automated backend and frontend tests pass in CI; manual checks are recorded for usability cases that cannot be reliably automated.
+8. Cross-module integration is verified as the nine modules become available.
+
+A passing build or backend test suite alone does not satisfy these gates.
 
 ## 7. Approved policy and remaining implementation gates
 
@@ -182,13 +299,13 @@ The matrix describes the approved role model and the current implementation inte
 1. Position-list read-versus-assign behavior is implemented and covered; preserve the separate `iam.positions.view` and `iam.positions.assign` permissions.
 2. Continue account-action role/rollback/session test expansion as part of the account-lifecycle acceptance work; this IAM review adds the identified hybrid-policy read and inactive-history cases.
 3. Role-customization and individual-grant management UI is implemented in PR #38; retain backend authorization as the authority.
-4. Complete Foundation settings/reference/security APIs only after their product scope is approved.
-5. Add a frontend test strategy and complete RTL/LTR, theme, responsive, keyboard, and accessibility acceptance.
+4. Implement the approved Foundation logical design in separately reviewed technical slices; begin with the technical design for System Settings and shared service contracts before writing code.
+5. Implement and test the remaining Foundation domains in dependency order, then complete RTL/LTR, theme, responsive, keyboard, and accessibility acceptance. The Foundation matrix in Section 6 is the acceptance tracker.
 6. Run full CI for this review branch and record the IAM implementation/test status separately from the still-open Foundation and cross-module acceptance items.
 
 ## 9. Scope and safety boundary
 
-This matrix is an acceptance reference. PR #32 (hybrid resolver and APIs), PR #33 (role transitions), and PR #34 (structured membership end details) are merged. CI success and migration-consistency checks do not prove production migrations have been applied. Production migration, deployment, seed, SQL, and RLS operations remain separately gated.
+This matrix is an acceptance reference. IAM implementation milestones PR #32 (hybrid resolver and APIs), PR #33 (role transitions), and PR #34 (structured membership end details) are merged; subsequent IAM acceptance coverage is recorded through PR #39. Current Main CI run #309 passed Backend checks/tests and the Frontend production build on commit `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310`. CI success and migration-consistency checks do not prove production migrations have been applied. Production migration, deployment, seed, SQL, and RLS operations remain separately gated. Foundation design approval does not authorize code changes, production operations, or acceptance of unimplemented capabilities.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
 
