@@ -3,7 +3,7 @@
 **Status:** Approved delivery roadmap; reconciled with merged implementation and the Master Project Baseline  
 **Last reconciled:** 2026-12-17  
 **Authoritative scope/status reference:** [Master Project Baseline v1.0](TR-HUB-V3-MASTER-BASELINE-v1.0.md)  
-**Repository baseline:** `main` at `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (merged PR #28)
+**Repository baseline:** `main` at `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (merged PR #30)
 
 This roadmap records merged milestones separately from work that remains incomplete or still requires acceptance verification. A passing CI run verifies the tested code in that run; it does not establish production deployment or full module acceptance. The repository baseline is the commit against which this reconciliation was checked; update it when a later verified main-branch change materially changes this roadmap.
 
@@ -82,7 +82,7 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
 - [x] Implementation Roadmap — reconciled through PR #27; repository baseline and merged history updated.
-- [x] Decisions Baseline — PR #28 merged; username-only identity retained and open membership lifecycle and `RolePermission` questions explicitly recorded without resolving them.
+- [x] Decisions Baseline — reconciled through PR #30; membership lifecycle and detailed hybrid IAM policy approved.
 - [x] Master Project Baseline — PR #28 merged; verified main baseline through PR #27 and documentation status reconciled.
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
@@ -123,7 +123,8 @@ The exact order of the remaining domain modules should follow their approved dep
 - **v1.0 reconciliation — 2026-12-17 (PR #22):** Reconciled the roadmap with the merged implementation state at that time.
 - **v1.0 reconciliation — 2026-12-17 (PR #27):** Aligns the repository baseline and merged PR history through PR #26, refreshes the documentation reconciliation register, and records the verified CI evidence while preserving the approved scope, delivery sequence, and production safety gates.
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Consolidated the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27.
-- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, proposed):** Updates the repository baseline to the PR #28 merge commit, records successful post-merge CI, and advances the next delivery step to Foundation and IAM acceptance.
+- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 merge commit and successful post-merge CI.
+- **v1.0 policy reconciliation — 2026-12-17 (PR #30, merged):** Records the approved membership lifecycle and hybrid role-permission target model; implementation remains separately gated.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
