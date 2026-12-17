@@ -85,7 +85,7 @@ class IamModelTests(TestCase):
         RolePermission.objects.create(role=self.role, permission=self.permission, reason="Approved test customization")
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                RolePermission.objects.create(role=self.role, permission=self.permission)
+                RolePermission.objects.create(role=self.role, permission=self.permission, reason="Duplicate customization.")
 
     def test_member_grant_requires_reason(self):
         with self.assertRaises(IntegrityError):
