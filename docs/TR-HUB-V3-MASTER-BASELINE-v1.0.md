@@ -1,20 +1,20 @@
 # TR Hub V3 — Master Project Baseline v1.0
 
-**Status:** Approved project baseline; reconciled to merged implementation  
+**Status:** Approved project baseline; reconciled through merged PR #25  
 **Reconciliation date:** 2026-12-17  
 **Repository:** `mohamedsalah554/Tr-Hub-V3`  
-**Main baseline commit:** `0dbd52edf9dba91dcffa500cc79f8fe024503840`  
-**Purpose:** Single source of truth for approved scope, decisions, verified implementation status, environment evidence, and the next delivery sequence.
+**Main baseline commit at reconciliation:** `56feb5242a6f42143dc162c3e23b8e408bae384b`  
+**Purpose:** Single source of truth for approved scope, decisions, verified implementation status, repository evidence, database-state caveats, and the next delivery sequence.
 
-> This document separates approved design, code merged into `main`, CI verification, and production database state. A passing CI run does not prove that a production migration or deployment occurred.
+> This document distinguishes approved design, code merged into `main`, CI verification, and production database state. Passing CI does not prove production deployment or production database changes.
 
 ## 1. Project identity and scope
 
 - Product: TR Hub V3 — Training & Development Management System.
 - V3 is an independent implementation. V2 is reference-only; no automatic copying of code, schema, migrations, or data.
-- The deployment serves one Training & Development Committee in Qalyubia.
+- The system serves one Training & Development Committee in Qalyubia.
 - No multi-committee or multi-governorate tenancy is included in this phase.
-- Only the nine approved modules below are in scope. No additional modules are authorized in this phase.
+- Exactly the nine approved modules below are in scope. No additional modules are authorized in this phase.
 - Training Impact Measurement is not an active module.
 - Development and CI use test/demo data unless a separately approved deployment decision says otherwise.
 
@@ -22,21 +22,21 @@
 
 | # | Module | Current status on `main` | Evidence / boundary |
 |---:|---|---|---|
-| 1 | Foundation | Partially implemented | Django project foundation and frontend theme provider exist. The full shared application shell, localization experience, common UI standards, and complete settings experience still require acceptance verification. |
-| 2 | Identity & Access Management (IAM) | Implemented in parts | Account, role, permission, membership, bootstrap, authorization, and lifecycle capabilities exist. End-to-end policy acceptance and remaining evaluator/security review must be completed before calling the whole IAM domain accepted. |
-| 3 | Members Management | Implemented in parts | Dedicated member-management screen and API are merged, including account provisioning and administrator actions. Full business acceptance and integration with all membership workflows remain to be verified. |
-| 4 | Planning & Projects | Not implemented | No completed domain implementation verified. |
-| 5 | Training Management | Not implemented | No completed domain implementation verified. |
-| 6 | Surveys Management | Not implemented | No completed domain implementation verified. |
-| 7 | Trainers Management | Not implemented | No completed domain implementation verified. |
-| 8 | Evaluation & Performance Management | Not implemented | No completed domain implementation verified. |
-| 9 | Audit Log | Backend implemented in parts | Append-only audit models/services and account-related audit events are merged. A complete user-facing Audit Log experience and full cross-module coverage are not verified. |
+| 1 | Foundation | Partially implemented | Django project foundation, authentication shell, and frontend theme infrastructure exist. Complete shared application-shell, settings, localization, common UI, and responsive acceptance remain outstanding. |
+| 2 | Identity & Access Management (IAM) | Implemented in parts | Username-only accounts, platform Super Admin bootstrap, roles, permission catalog, committee memberships, grants, authorization helpers, and account/session lifecycle capabilities exist. Full end-to-end authorization and security acceptance remain outstanding. |
+| 3 | Members Management | Implemented in parts | Member account-management API and dedicated UI are merged, including provisioning and administrator account actions. Full workflow and integration acceptance remain outstanding. |
+| 4 | Planning & Projects | Approved — not implemented | No completed domain implementation verified on `main`. |
+| 5 | Training Management | Approved — not implemented | No completed domain implementation verified on `main`. |
+| 6 | Surveys Management | Approved — not implemented | No completed domain implementation verified on `main`. |
+| 7 | Trainers Management | Approved — not implemented | No completed domain implementation verified on `main`. |
+| 8 | Evaluation & Performance Management | Approved — not implemented | No completed domain implementation verified on `main`. |
+| 9 | Audit Log | Backend implemented in parts | Append-only backend structures and account/security-related events are merged. Complete cross-module event coverage and the user-facing review experience remain outstanding. |
 
 **Status vocabulary**
-- **Implemented and verified:** the defined acceptance criteria have been exercised and verified.
-- **Implemented in parts:** code is merged, but the full domain acceptance criteria are not yet verified.
-- **Approved — Not Implemented:** design is approved; implementation has not been verified.
-- **Not Implemented:** no meaningful implementation has been verified on `main`.
+- **Implemented and accepted:** the defined acceptance criteria have been exercised and accepted.
+- **Implemented in parts:** code is merged, but full domain acceptance is not yet verified.
+- **Approved — not implemented:** design is approved; implementation has not been verified on `main`.
+- **Not implemented:** no meaningful implementation has been verified on `main`.
 - **Historical snapshot:** evidence was valid at the stated date but has not been rechecked against the current environment.
 
 A directory, model, endpoint, or passing unit test alone does not establish that an entire module is complete.
@@ -50,19 +50,19 @@ A directory, model, endpoint, or passing unit test alone does not establish that
 - Arabic and English are required, with RTL and LTR support.
 - Light and dark themes are required, including Login and authenticated routes.
 - Responsive behavior is required for mobile and desktop.
-- The product is for board/committee members; surveys are the only planned public-facing capability.
+- The product is for committee/board members; surveys are the only planned public-facing capability.
 
 ### Accounts and authentication
 - Login identifier is username + password.
 - The custom User model has no email field. Email is not an optional login field and is not part of the account model.
 - No public registration, OTP, invitations, verification codes, or email-based account activation.
-- Exactly one platform Super Admin is provisioned internally and remains separate from committee membership and committee roles.
+- Exactly one Platform Super Admin is provisioned internally and remains separate from committee membership and committee roles.
 - Every committee member must have an account.
-- Authorized administrators provision member accounts and issue a temporary password that is displayed once; only a password hash is stored.
-- A temporary-password account must complete the forced password-change step before accessing normal application functionality.
-- Password reset/change, account deactivation, and session revocation must enforce the approved session invalidation behavior.
+- Authorized administrators provision member accounts and issue a temporary password displayed once; only a password hash is stored.
+- A temporary-password account must complete the forced-password-change step before accessing normal application functionality.
+- Password reset/change, account deactivation, and session revocation must enforce the approved session-invalidation behavior.
 
-### Committee roles and leadership positions
+### Committee roles, platform authority, and leadership positions
 Technical roles and organizational positions are distinct.
 
 - Committee roles: `ADMIN`, `DEPUTY_ADMIN`, and `MEMBER`.
@@ -71,68 +71,78 @@ Technical roles and organizational positions are distinct.
   - Deputy Chair → `DEPUTY_ADMIN`
   - Governorate Coordinator → `ADMIN`
   - Deputy Governorate Coordinator → `ADMIN`
-- The three `ADMIN` seats have the same approved ADMIN permissions.
+- The three `ADMIN` seats have the same approved committee-administration permission baseline.
 - Each designated leadership seat has at most one active holder; ordinary `MEMBER` memberships are not limited to one holder.
 - `DEPUTY_ADMIN` has broader operational permissions than `MEMBER`, but remains below `ADMIN`.
-- Member access remains assigned/record-scoped according to the approved permission policy.
-- General report export remains restricted.
-- Platform Super Admin remains separate from committee roles.
+- Member access is assigned and record-scoped according to the approved permission policy.
+- General report export remains restricted and requires an explicit grant.
+- Platform Super Admin is separate from committee roles and membership. It has all permissions in the approved catalog, including committee and platform capabilities, except structurally prohibited actions such as deleting immutable Audit Log records.
+- Committee Admins manage committee operations; they do not receive platform security configuration or Audit Log configuration permissions.
 - Permission policy changes require explicit approval; implementation refactoring must preserve approved outcomes.
 
 ### Scope and data safeguards
-- One current committee membership per account in this single-committee deployment.
-- Historical memberships and finalized historical review snapshots must be retained.
-- No destructive schema/data cleanup is implied by scope decisions.
+- The current implementation models one committee membership per account in this single-committee deployment. The future membership lifecycle, including terminal membership end and rejoining/history behavior, remains an open product decision and must not be inferred from the current model.
+- Preserve finalized annual performance-review snapshots and historical records. No destructive schema/data cleanup is implied by scope decisions.
 - Trainer Evaluation remains distinct from Program Evaluation. Training Impact Measurement is not in scope.
 
 ## 4. Repository and implementation baseline
 
-**Main branch at reconciliation:** `0dbd52edf9dba91dcffa500cc79f8fe024503840`.
+**Verified `main` commit at reconciliation:** `56feb5242a6f42143dc162c3e23b8e408bae384b`.
 
-Merged implementation milestones include:
+The following implementation milestones are merged into `main`:
+
 - Custom username-only account model and authentication foundations.
-- Platform Super Admin bootstrap and account security/lifecycle capabilities.
-- IAM roles, permissions, membership structures, and member-account management APIs.
-- Temporary-password issuance/forced-change lifecycle and administrator account actions.
-- Append-only Audit Log backend and account-related audit events.
-- Leadership-position uniqueness safeguards and last-Admin concurrency protection.
-- Dedicated Members Management UI integrated with the IAM access API.
-- Frontend theme provider and member-management localization/direction support.
+- Internal Platform Super Admin bootstrap, separate from committee membership.
+- IAM roles, permissions, committee membership structures, authorization helpers, and member-level permission grants.
+- Member account-management APIs, temporary-password issuance/forced-change capabilities, and administrator account actions.
+- Append-only Audit Log backend foundations and account/security-related audit events.
+- Leadership-position occupancy safeguards and last-active-Admin concurrency protection.
+- Dedicated Members Management UI integrated with IAM access APIs, including Arabic/English presentation and direction handling.
+- Frontend theme-provider infrastructure and authenticated application-shell foundations.
 
 Relevant merged pull requests:
-- PR #1 — leadership position constraints.
-- PR #8 — member account management API, bootstrap, and audit capabilities.
-- PR #12 and PR #16 — audit log and audit/session hardening; their changes are included in the merged history.
-- PR #17 — last-Admin concurrency protection.
-- PR #18 — Members Management UI.
-- PR #19 — dedicated Members Management screen polish.
-- PR #20 — README reconciliation.
+- [PR #1](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/1) — one active holder per leadership position.
+- [PR #8](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/8) — database-backed member account-management API, bootstrap, and audit foundations.
+- [PR #12](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/12) and [PR #16](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/16) — Audit Log integration and audit/session hardening.
+- [PR #17](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/17) — concurrent deactivation protection for the last active Admin.
+- [PR #18](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/18) — Members Management UI and IAM API integration.
+- [PR #19](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/19) — Members Management screen polish.
+- [PR #20](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/20) — README reconciliation.
+- [PR #21](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/21) — Master Project Baseline reconciliation.
+- [PR #22](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/22) — Implementation Roadmap reconciliation.
+- [PR #23](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/23) — username-only identity baseline clarification.
+- [PR #24](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/24) — IAM physical database design reconciliation.
+- [PR #25](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/25) — approved IAM policy and implementation-notes alignment.
 
-All items above are merged to `main`; this does not imply production deployment or complete acceptance of the corresponding whole domain.
+All listed pull requests are merged. This does not imply production deployment or full acceptance of the corresponding domain.
 
 ## 5. Backend implementation status
 
 ### Accounts and authentication
 - Custom username-only Django User model exists; email is intentionally absent.
-- Platform Super Admin bootstrap is implemented.
+- Internal Platform Super Admin bootstrap is implemented.
 - Username/password login, logout, and current-user access are implemented.
-- Account lifecycle includes temporary-password issuance, forced password change, administrator reset/deactivation actions, and session revocation capabilities.
-- The exact end-to-end security behavior must continue to be covered by API-level tests and acceptance checks; do not infer production deployment from merged code.
+- Account lifecycle capabilities include temporary-password issuance, forced password change, administrator reset/deactivation actions, and session revocation.
+- Session-version middleware is present. Its end-to-end behavior across authenticated requests and all invalidation paths remains subject to security acceptance.
+- Do not infer production deployment from merged code or CI.
 
 ### IAM and Members Management
 - Organizational positions, committee memberships, technical roles, permission catalog, membership-role assignments, and member-level permission grants are represented in the implementation.
+- The current permission resolver uses code-defined `ROLE_BASELINES`; the `RolePermission` database model exists, but dynamic database-driven role baselines are not the active permission-resolution source.
+- The long-term decision on whether `RolePermission` should become the dynamic source of role permissions remains open.
 - Member account provisioning and administrator account-management APIs are merged.
-- A dedicated Members Management screen is merged, with permission-aware access and Arabic/English presentation.
-- Leadership-seat uniqueness and protection against concurrent removal of the last active Admin are implemented and tested in CI.
-- The complete permission policy and all role/resource combinations still require a final acceptance pass. Preserve the approved role semantics when consolidating or changing authorization internals.
+- A dedicated Members Management screen is merged and integrated with the IAM APIs.
+- Leadership-seat uniqueness and protection against concurrent removal of the last active Admin are implemented and have corresponding tests.
+- The approved permission policy is documented in the IAM Logical Design, Permission Matrix, and Permission Catalog. Full endpoint/resource/action acceptance remains outstanding.
 
 ### Audit Log
-- Append-only audit backend structures/services and account-related event coverage are merged.
-- Do not describe the full Audit Log module as complete until cross-module event coverage, review workflows, and any required UI have been accepted.
+- Append-only audit backend structures and account/security-related event coverage are merged.
+- Audit records are protected against ordinary update and deletion through the current model/queryset safeguards.
+- Do not describe the full Audit Log module as complete until cross-module event coverage, review workflows, and required UI have been accepted.
 
 ### Foundation
-- Backend project foundations and frontend theme infrastructure exist.
-- Full shared shell, localization coverage, RTL/LTR behavior across every module, common notifications/error patterns, and settings experience still require end-to-end verification.
+- Backend project foundations, authentication foundations, frontend theme infrastructure, and application-shell elements exist.
+- Full shared shell, localization coverage, RTL/LTR behavior across every module, common notifications/error patterns, settings experience, and responsive behavior still require end-to-end verification.
 
 ## 6. Frontend status
 
@@ -140,7 +150,7 @@ All items above are merged to `main`; this does not imply production deployment 
 - Login and authenticated identity/session experiences are implemented.
 - A dedicated Members Management screen is merged and integrated with its APIs.
 - Light/Dark theme infrastructure exists; application-wide visual acceptance across every route remains outstanding.
-- Arabic/English and RTL/LTR support exists in the member-management experience; do not assume every future module is already localized.
+- Arabic/English and RTL/LTR support exists in the Members Management experience; do not assume every future module is already localized.
 - A complete dashboard and all nine module experiences are not yet implemented.
 - Mobile and desktop behavior must be accepted for each module as it is delivered.
 
@@ -153,10 +163,10 @@ That snapshot recorded:
 - 17 tables in the `public` schema.
 - 24 rows in Django's migration history table.
 - 5 organizational positions, 3 committee roles, and 69 permission rows seeded.
-- One platform Super Admin user and no committee memberships at the time of that snapshot.
+- One Platform Super Admin user and no committee memberships at the time of that snapshot.
 - RLS enabled on the inspected tables, with no RLS policies present at that time.
 
-**Current-state boundary:** the database has not been re-inspected as part of this documentation update. Do not present those counts or RLS details as current facts until a fresh read-only inspection confirms them.
+**Current-state boundary:** the database has not been re-inspected as part of this reconciliation. Do not present those counts or RLS details as current facts until a fresh read-only inspection confirms them.
 
 - Django's migration history is the record of application migrations applied by Django.
 - CI migration checks validate model/migration consistency in the CI environment; they do not prove that production migrations were applied.
@@ -164,35 +174,37 @@ That snapshot recorded:
 
 ## 8. Testing, CI, and pull-request status
 
-- Main CI run #229 completed successfully after the prior application merges.
-- PR #20 CI run #230 completed successfully: frontend build, backend tests, Django system check, and migration consistency check all passed.
-- PR #20 was merged into `main` on 2026-12-17. Its merge commit is `0dbd52edf9dba91dcffa500cc79f8fe024503840`.
-- The repository's current code and documentation baseline is the `main` commit stated at the top of this file.
-- CI uses an isolated test environment. A successful CI run is not evidence of a production deployment or production database mutation.
-- No open PR is implied by the historical PR list above; consult GitHub for live PR status.
+- The latest reviewed `main` commit at reconciliation is `56feb5242a6f42143dc162c3e23b8e408bae384b`.
+- GitHub reported two check runs for this commit; both completed successfully (Backend and Frontend).
+- PR #25 is merged and closed. Its merge commit is the current `main` baseline stated above.
+- There were no open pull requests at the time of this reconciliation.
+- CI success confirms only the checks executed in that CI run. It does not establish full end-to-end acceptance, production deployment, or production database mutation.
+- Recheck GitHub for live PR and CI status before relying on this historical repository snapshot for a later change.
 
 ## 9. Documentation reconciliation register
 
-The following documents require review and reconciliation in the agreed one-document-at-a-time workflow:
+Documentation is being reconciled one document at a time. Current register:
 
-| Document | Reconciliation requirement |
+| Document | Status at this reconciliation |
 |---|---|
-| `README.md` | Reconciled in PR #20 and merged. |
-| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | This reconciliation: align scope, implementation status, PR history, and historical database caveat. |
-| `docs/IMPLEMENTATION-ROADMAP.md` | Replace stale unchecked items and open-PR references with the verified current state and approved next sequence. |
-| `docs/DECISIONS-BASELINE.md` | Replace “email optional” with the approved username-only/no-email-field decision. |
-| `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Distinguish current merged implementation and historical applied migrations from approved future design; do not imply a production migration occurred during this work. |
-| Other detailed IAM design/matrix/catalog documents | Preserve approved permission semantics and reconcile only stale approval/status wording when their turn is reached. |
+| `README.md` | Reconciled and merged in PR #20. |
+| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | This update: align repository baseline, merged PR history through #25, implementation status, and open decisions. |
+| `docs/IMPLEMENTATION-ROADMAP.md` | Previously reconciled and merged in PR #22; a fresh consistency pass against this Master Baseline remains part of the documentation sequence. |
+| `docs/DECISIONS-BASELINE.md` | Username-only identity correction merged in PR #23; review central decision-register coverage for the open membership lifecycle and `RolePermission` questions. |
+| `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Reconciled with implementation evidence in PR #24. |
+| IAM Logical Design, Permission Matrix, and Permission Catalog | Reviewed and aligned with approved IAM policy and implementation notes in PR #25. |
 
-This Master Baseline is authoritative for project scope and high-level implementation status. Detailed IAM matrices/catalogs remain authoritative for permission semantics and exact permission codes.
+This Master Baseline is authoritative for project scope and high-level implementation status. Detailed IAM design, matrix, and catalog documents remain authoritative for IAM semantics and exact permission codes. Where a product decision is explicitly marked open, no implementation or document may silently resolve it.
 
 ## 10. Approved delivery sequence
 
-1. Reconcile repository documentation one document at a time. Finish, verify, and close each PR before opening the next documentation PR.
-2. Complete acceptance of Foundation and IAM, including role/resource authorization coverage and the account lifecycle security checks.
-3. Complete the shared application foundation: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and UI primitives.
-4. Implement the nine approved modules in dependency order, with API authorization, tests, and acceptance checks included in each module.
+1. Finish the remaining documentation consistency review one document at a time. Complete, verify, and close each PR before opening the next.
+2. Complete acceptance of Foundation and IAM, including role/resource authorization coverage and account-lifecycle security checks.
+3. Complete the shared application foundation: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and reusable UI primitives.
+4. Implement the remaining approved modules in dependency order, with API authorization, tests, and acceptance checks included in each module.
 5. Reassess deployment readiness separately, including a fresh read-only database/RLS review and an explicitly approved deployment/migration plan.
+
+The exact order of remaining domain modules must follow their approved dependencies and be confirmed before implementation begins. This roadmap does not authorize new modules or change the approved scope.
 
 ## 11. Change control and safety gates
 
@@ -203,10 +215,12 @@ This Master Baseline is authoritative for project scope and high-level implement
 - Do not create/apply production migrations, seed production records, alter RLS, or run destructive SQL without separate explicit approval for that database operation.
 - Keep V2 unchanged.
 - Reconcile documentation one document at a time; do not accumulate multiple open documentation PRs.
+- Do not resolve the open membership lifecycle or `RolePermission` decisions by assumption.
 - Update this file when a verified implementation milestone, approved decision, database state, or delivery sequence changes.
 
 ## 12. Approval and history
 
-- **v1.0 — 2026-12-16:** Original project owner-approved Master Project Baseline.
-- **v1.0 reconciliation — 2026-12-17:** Updated implementation and PR status through merged PR #20; clarified historical database evidence and the distinction between merged code, CI verification, and production state.
+- **v1.0 — 2026-12-16:** Original project-owner-approved Master Project Baseline.
+- **v1.0 reconciliation — 2026-12-17 (PR #21):** Reconciled the initial baseline through PR #20 and documented historical database evidence.
+- **v1.0 reconciliation — 2026-12-17 (proposed follow-up to PR #25):** Aligns the repository baseline and merged implementation history through PR #25, clarifies IAM implementation boundaries and the two open decisions, and updates the documentation reconciliation register.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
