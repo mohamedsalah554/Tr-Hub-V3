@@ -1,6 +1,6 @@
 # IAM — Physical Database Design v1.0
 
-Status: **Approved v1.0 — project owner approved.** The initial Django/IAM migrations described by the current implementation have been applied to the connected Supabase PostgreSQL database. This document is the design reference; it is not authorization for any additional production migration or schema mutation. See the [Master Project Baseline](TR-HUB-V3-MASTER-BASELINE-v1.0.md) for the verified applied-migration snapshot.
+Status: **Approved physical design v1.0; implementation is partial and evolving.** This document records the approved target design and must not be read as proof that every listed object, constraint, index, seed, or behavior is implemented or deployed. The current merged Django models implement substantial portions of the identity and IAM schema. CI migration checks validate migration consistency in CI only. Historical records of migrations applied to Supabase are not a live verification of the current production schema. This document does not authorize production SQL, migrations, seed changes, or schema mutation. See the [Master Project Baseline](TR-HUB-V3-MASTER-BASELINE-v1.0.md) for the distinction between merged implementation, historical database evidence, and production state.
 
 ## 1. Physical design decisions
 
@@ -11,7 +11,7 @@ Status: **Approved v1.0 — project owner approved.** The initial Django/IAM mig
 - Organizational position is a reference concept, separate from system roles.
 - Committee roles and permissions use normalized tables to support multiple roles and explicitly assigned member permissions.
 - The existing Django `django_session` store remains the session payload store. A user-level session version is proposed to support reliable global revocation without storing raw session keys.
-- All names below are proposed Django app/model table names. Final names must be confirmed before migration generation.
+- The names below are the approved logical/physical design names. Where a corresponding Django model is already merged, its actual model and migration are the implementation reference. Unimplemented constraints, indexes, fields, and operational behavior remain target requirements until separately implemented and tested.
 
 ## 2. Existing identity table extension
 
@@ -27,8 +27,8 @@ Retain Django's standard AbstractUser columns and existing fields:
 - standard Django timestamps/name fields as provided by AbstractUser
 
 Proposed additions:
-- `session_version` BIGINT NOT NULL DEFAULT 1 — increment to revoke all active sessions for this account.
-- `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE — set to TRUE for administrator-issued temporary credentials; a forced first-login password change is an approved mandatory account lifecycle requirement.
+- `session_version` — implemented in the merged custom User model as a positive integer with default 1; increment to revoke all active sessions for this account.
+- `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE — implemented in the merged custom User model; set to TRUE for administrator-issued temporary credentials and enforce a mandatory first-login password change.
 
 Constraints/indexes:
 - Preserve unique username and the existing partial unique constraint on `is_platform_super_admin = TRUE`.
@@ -170,7 +170,7 @@ Constraints:
 
 ## 7. Session revocation
 
-### Proposed `accounts_user.session_version`
+### Implemented field: `accounts_user.session_version` (enforcement status must be verified separately)
 
 On login, store the current `session_version` in the Django session. On each authenticated request, compare the session value with the user's current database value. If they differ, flush the session and treat the request as anonymous.
 
@@ -183,7 +183,7 @@ Increment `session_version` in the same transaction when:
 
 Role/permission changes should also increment the version if policy requires immediate re-authentication; otherwise the permission resolver must always load current grants and never cache stale authorization decisions.
 
-This requires a small custom session-version middleware/authentication integration. It is not implemented by adding a new session table.
+The field is present in the merged User model. The complete per-request comparison and invalidation behavior must be verified against the current middleware/authentication path and its tests; field presence alone does not prove full global session revocation. This is not implemented by adding a new session table.
 
 ## 8. Indexes and integrity
 
@@ -239,7 +239,18 @@ Position codes:
 
 Permissions must be approved as a complete matrix before seeding. `reports.export` is explicitly restricted and must not be included in a broad default role without an explicit decision.
 
-## 12. Approval checklist
+## 12. Approval and implementation status
+
+The checklist below records design approval, not production deployment or complete implementation. Current merged source confirms the following schema elements: `accounts_user` username-only identity with `is_platform_super_admin`, `session_version`, and `must_change_password`; the organizational position, membership, role, membership-role, permission, role-permission, and membership-permission-grant models; one-to-one membership per user; and a nullable unique leadership-position slot enforcing one active holder per leadership seat. The central Audit Log model is implemented in its own app. These source-level facts do not independently verify the live Supabase schema.
+
+| Area | Verified in merged source | Remaining verification / work |
+|---|---|---|
+| Custom user fields | `session_version` (positive integer) and `must_change_password` are present; email field is removed. | Verify production migration state independently; verify complete session-version enforcement and forced-change restrictions end to end. |
+| Membership | One-to-one user relation, status, position, and membership lifecycle fields are modeled. | Verify all lifecycle transitions, integrity constraints, and production schema state. |
+| Leadership seats | Nullable unique leadership-position slot is modeled for the four leadership positions; ordinary members do not occupy a slot. | Verify backfill/migration behavior and concurrency handling in the deployed database. |
+| Roles and permissions | Role, membership-role, permission, role-permission, and member-specific grant models are present. | Verify full permission catalog, authorization semantics, expiry handling, and all required indexes/constraints. |
+| Audit integration | Append-only AuditEvent model and service foundations are merged. | Verify complete event coverage, transactional behavior, and operational review requirements. |
+
 
 - [x] Approve extending `accounts_user` with `session_version`.
 - [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
@@ -251,4 +262,4 @@ Permissions must be approved as a complete matrix before seeding. `reports.expor
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 
-**Implementation status:** The initial IAM migrations and catalog seed are already applied in the current Supabase snapshot. This approval record does not authorize additional migrations, SQL execution, Supabase schema changes, or production seed operations.
+**Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
