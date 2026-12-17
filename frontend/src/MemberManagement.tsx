@@ -201,12 +201,21 @@ export default function MemberManagement({ language }: { language: Language }) {
     const normalized = query.trim().toLocaleLowerCase()
     if (!normalized) return members
     return members.filter(member => [
-      member.username, member.display_name, member.position.name_ar,
-      member.position.name_en, member.position.code, ...member.roles,
+      member.account?.username ?? '',
+      member.membership?.position.name_ar ?? '',
+      member.membership?.position.name_en ?? '',
+      member.membership?.position.code ?? '',
+      member.membership?.role ?? '',
+      String(member.user_id),
     ].some(value => value.toLocaleLowerCase().includes(normalized)))
   }, [members, query])
 
-  const activeCount = members.filter(member => member.account_is_active && member.membership_status === 'ACTIVE').length
+  const isMemberActive = (member: Member) => {
+    if (member.account && member.membership) return member.account.account_is_active && member.membership.membership_status === 'ACTIVE'
+    if (member.account) return member.account.account_is_active
+    return member.membership?.membership_status === 'ACTIVE'
+  }
+  const activeCount = members.filter(isMemberActive).length
   const inactiveCount = members.length - activeCount
 
   const createMember = async (event: FormEvent<HTMLFormElement>) => {
@@ -223,8 +232,8 @@ export default function MemberManagement({ language }: { language: Language }) {
         body: JSON.stringify({ username: newUsername.trim(), position_code: newPosition }),
       })
       if (!response.ok) throw await responseError(response, t.createError)
-      const data = await response.json() as { member: Member; temporary_password: string }
-      setMembers(current => [...current, data.member].sort((a, b) => a.username.localeCompare(b.username)))
+      const data = await response.json() as { member: { user_id: number; membership_id: number }; temporary_password: string }
+      await load()
       setTemporaryPassword(data.temporary_password)
       setPasswordCopied(false)
       setNewUsername('')
@@ -299,8 +308,8 @@ export default function MemberManagement({ language }: { language: Language }) {
   }
 
   const changeRole = async (member: Member) => {
-    const nextRole = roleDrafts[member.user_id] ?? member.roles[0] ?? ''
-    const currentRole = member.roles[0] ?? ''
+    const nextRole = roleDrafts[member.user_id] ?? member.membership?.role ?? ''
+    const currentRole = member.membership?.role ?? ''
     if (!nextRole || nextRole === currentRole) return
     const confirmation = [
       t.confirmRoleChange,
@@ -373,7 +382,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       {error && <p className="mm-error" role="alert">{error}</p>}
 
       {endingMember && <form className="mm-create-card mm-end-card" onSubmit={submitMembershipEnd}>
-        <h3>{t.endTitle}: {endingMember.display_name || endingMember.username}</h3>
+        <h3>{t.endTitle}: {endingMember.account?.username || ('#' + endingMember.user_id)}</h3>
         <div className="mm-create-fields">
           <label>{t.endReason}<select value={endReason} onChange={event => setEndReason(event.target.value)} required>
             {['RESIGNATION', 'TERM_END', 'ADMINISTRATIVE_DECISION', 'REMOVAL', 'VOLUNTARY_WITHDRAWAL', 'INACTIVITY', 'OTHER'].map(reason => (
@@ -415,35 +424,30 @@ export default function MemberManagement({ language }: { language: Language }) {
         <div className="mm-table-wrap"><table className="mm-table">
           <thead><tr><th>{t.account}</th><th>{t.position}</th><th>{t.role}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead>
           <tbody>{filteredMembers.map(member => {
-            const active = member.account_is_active && member.membership_status === 'ACTIVE'
-            const protectedAdmin = member.roles.includes('ADMIN') && !access?.is_platform_super_admin
+            const account = member.account
+            const membership = member.membership
+            const active = isMemberActive(member)
+            const protectedAdmin = membership?.role === 'ADMIN' && !access?.is_platform_super_admin
             const isSelf = member.user_id === access?.user_id
-            const protectedAccount = protectedAdmin || isSelf
+            const protectedAccount = Boolean(protectedAdmin || isSelf)
             const isBusy = busy === member.user_id
-            return <tr key={member.id}>
-              <td><strong>{member.display_name || member.username}</strong><small>@{member.username}</small></td>
-              <td>{positionName(member.position)}</td>
-              <td><div className="mm-role-list">{member.roles.map(role => <span className="mm-role" key={role}>{roleName(role)}</span>)}</div></td>
-              <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : member.membership_status === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
+            const membershipStatus = membership?.membership_status
+            const displayName = account?.username ?? ('User #' + member.user_id)
+            return <tr key={membership?.membership_id ?? member.user_id}>
+              <td>{account ? <><strong>{displayName}</strong><small>@{account.username}</small></> : <strong>{displayName}</strong>}</td>
+              <td>{membership ? positionName(membership.position) : '—'}</td>
+              <td><div className="mm-role-list">{membership?.role ? <span className="mm-role">{roleName(membership.role)}</span> : '—'}</div></td>
+              <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : membershipStatus === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
               <td><div className="mm-row-actions">
-                {!protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
-                {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
-                {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
-                {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
-                {has('iam.roles.assign') && member.membership_status !== 'INACTIVE' && !isSelf && (!member.roles.includes('ADMIN') || access?.is_platform_super_admin) && <div className="mm-role-change">
-                  <select
-                    aria-label={t.roleSelection}
-                    value={roleDrafts[member.user_id] ?? member.roles[0] ?? ''}
-                    onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))}
-                    disabled={isBusy}
-                  >
+                {account && membership && !protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
+                {account && membership && !protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
+                {account && membership && !protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
+                {account && membership && !protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
+                {membership && has('iam.roles.assign') && membershipStatus !== 'INACTIVE' && !isSelf && (membership.role !== 'ADMIN' || access?.is_platform_super_admin) && <div className="mm-role-change">
+                  <select aria-label={t.roleSelection} value={roleDrafts[member.user_id] ?? membership.role ?? ''} onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))} disabled={isBusy}>
                     {['MEMBER', 'DEPUTY_ADMIN', ...(access?.is_platform_super_admin ? ['ADMIN'] : [])].map(role => <option key={role} value={role}>{roleName(role)}</option>)}
                   </select>
-                  <button
-                    type="button"
-                    onClick={() => void changeRole(member)}
-                    disabled={isBusy || !member.roles[0] || (roleDrafts[member.user_id] ?? member.roles[0]) === member.roles[0]}
-                  >{isBusy ? t.changingRole : t.changeRole}</button>
+                  <button type="button" onClick={() => void changeRole(member)} disabled={isBusy || !membership.role || (roleDrafts[member.user_id] ?? membership.role) === membership.role}>{isBusy ? t.changingRole : t.changeRole}</button>
                 </div>}
                 {isBusy && <span className="mm-busy">…</span>}
               </div></td>
