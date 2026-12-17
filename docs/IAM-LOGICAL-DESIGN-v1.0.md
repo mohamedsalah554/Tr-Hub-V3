@@ -57,6 +57,40 @@ Multiple committee system roles per membership are supported where explicitly as
 - A successful forced password change clears `must_change_password`, rotates the current session, increments `session_version`, and invalidates other active sessions. Administrative credential resets and account deactivation also invalidate active sessions.
 - The Super Admin is created only by the internal bootstrap command; the command must refuse to create a second platform Super Admin.
 
+## 5A. Approved committee membership lifecycle
+
+The project owner approved the lifecycle semantics on 2026-12-17. This section supplements the initial v1.0 logical design and supersedes any earlier statement that lifecycle semantics remain undecided.
+
+### Membership identity and history
+- One user account may have multiple historical CommitteeMembership records over time.
+- At most one current membership may exist for a user at a time. The physical design must define a database-enforced current-membership invariant.
+- A membership in INACTIVE is terminal. Rejoining creates a new membership linked to the same account; it does not reactivate or overwrite the ended row.
+- PENDING is a valid pre-activation state. A pending membership may become ACTIVE or be ended as INACTIVE.
+
+### States and allowed transitions
+- PENDING → ACTIVE
+- PENDING → INACTIVE
+- ACTIVE → SUSPENDED
+- ACTIVE → INACTIVE
+- SUSPENDED → ACTIVE
+- SUSPENDED → INACTIVE
+
+No other state transition is permitted without a new explicit product decision.
+
+### Lifecycle history
+- Every suspension and resumption is represented by a separate historical event/period; repeated suspension cycles are supported.
+- Ending a membership records end date, reason, optional decision number, approving authority, notes, actor, and timestamp.
+- Suspension records start date, reason, optional expected return date, and issuing authority. Resumption records actual return date and approving authority.
+- End reasons are multi-valued and include resignation, term end, administrative decision, removal, voluntary withdrawal, inactivity under committee rules, and other with explanation.
+
+### Access, roles, positions, and tasks
+- SUSPENDED and INACTIVE memberships deny all committee-system access and invalidate existing sessions. Platform Super Admin is unaffected.
+- Resuming SUSPENDED restores the same membership's previous position, roles, and permission grants unless an authorized change was recorded during suspension. A leadership seat occupied by another member is not reclaimed automatically.
+- A new membership after INACTIVE receives no inherited position, roles, or permission grants; these are assigned afresh.
+- Suspension/end releases an applicable leadership seat. Seat appointment is explicit.
+- Completed tasks retain historical ownership. Open tasks become pending reassignment; reassignment is manual, authorized, and audited. Projects continue and are not automatically stopped.
+
+The full approved decision and authorization boundaries are recorded in docs/DECISIONS-BASELINE.md. This is a design target only; implementation and database changes remain separately gated.
 ## 6. Authorization evaluation
 
 For every request to a committee resource:
