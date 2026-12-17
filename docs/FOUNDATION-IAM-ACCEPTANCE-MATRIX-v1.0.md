@@ -108,11 +108,11 @@ The matrix describes the approved role model and the current implementation inte
 ### 5.2 Policy-engine cases
 
 - Unauthenticated and inactive principals resolve to no permissions.
-- Missing, PENDING, SUSPENDED, or INACTIVE membership does not retain committee operational access; only ACTIVE membership may authorize committee access.
-- An account may have multiple historical memberships but no more than one current membership.
-- INACTIVE membership is terminal; rejoining creates a new membership for the same account with no inherited position, roles, or grants.
-- SUSPENDED → ACTIVE resumes the same membership and restores prior position/roles/grants unless changed by an authorized action during suspension.
-- A leadership seat occupied by another person is never reclaimed automatically.
+- Missing, SUSPENDED, or INACTIVE membership does not retain committee operational access; only ACTIVE membership may authorize committee access.
+- Keep one CommitteeMembership row per account; deactivation marks it INACTIVE and activation reactivates that same row.
+- Reactivation clears current end fields; the immutable deactivation Audit Log event retains the prior end details.
+- Do not add PENDING, multiple historical memberships, a new rejoin flow, or a separate suspension-history workflow under the clarified decision.
+- Preserve existing leadership-seat collision protections.
 - Exactly one active role exists per membership; role changes replace the previous role and are audited.
 - Apply role customizations (ALLOW/DENY) within the role envelope; mandatory permissions and hard restrictions are absolute.
 - Individual grants take precedence over role customizations in either direction, within the role envelope and subject to absolute guardrails.
