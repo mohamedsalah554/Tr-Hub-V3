@@ -16,6 +16,7 @@ type Member = {
   updated_at: string
 }
 type Access = {
+  user_id: number
   is_platform_super_admin: boolean
   membership: { status: string; position: Position; roles: string[] } | null
   permissions: string[]
@@ -275,6 +276,8 @@ export default function MemberManagement({ language }: { language: Language }) {
           <tbody>{filteredMembers.map(member => {
             const active = member.account_is_active && member.membership_status === 'ACTIVE'
             const protectedAdmin = member.roles.includes('ADMIN') && !access?.is_platform_super_admin
+            const isSelf = member.user_id === access?.user_id
+            const protectedAccount = protectedAdmin || isSelf
             const isBusy = busy === member.user_id
             return <tr key={member.id}>
               <td><strong>{member.display_name || member.username}</strong><small>@{member.username}</small></td>
@@ -282,10 +285,10 @@ export default function MemberManagement({ language }: { language: Language }) {
               <td><div className="mm-role-list">{member.roles.map(role => <span className="mm-role" key={role}>{roleName(role)}</span>)}</div></td>
               <td><span className={`mm-status ${active ? 'is-active' : 'is-inactive'}`}>{active ? t.activeLabel : member.membership_status === 'SUSPENDED' ? t.suspended : t.inactiveLabel}</span></td>
               <td><div className="mm-row-actions">
-                {!protectedAdmin && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => void runAction(member, 'deactivate')} disabled={isBusy}>{t.deactivate}</button>}
-                {!protectedAdmin && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
-                {!protectedAdmin && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
-                {!protectedAdmin && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
+                {!protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => void runAction(member, 'deactivate')} disabled={isBusy}>{t.deactivate}</button>}
+                {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
+                {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
+                {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
                 {isBusy && <span className="mm-busy">…</span>}
               </div></td>
             </tr>
