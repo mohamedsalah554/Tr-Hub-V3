@@ -21,20 +21,24 @@ class LastAdminConcurrencyTests(TransactionTestCase):
             is_platform_super_admin=True,
         )
         self.admin_users = []
-        self.admin_role = Role.objects.create(
+        self.admin_role, _ = Role.objects.get_or_create(
             code="ADMIN",
-            name_ar="Admin",
-            name_en="Admin",
-            is_system=True,
-            is_active=True,
+            defaults={
+                "name_ar": "Admin",
+                "name_en": "Admin",
+                "is_system": True,
+                "is_active": True,
+            },
         )
         for code in ("CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR"):
-            OrganizationalPosition.objects.create(
+            OrganizationalPosition.objects.get_or_create(
                 code=code,
-                name_ar=code,
-                name_en=code,
-                sort_order=1,
-                is_active=True,
+                defaults={
+                    "name_ar": code,
+                    "name_en": code,
+                    "sort_order": 1,
+                    "is_active": True,
+                },
             )
 
         for username, position_code in (
