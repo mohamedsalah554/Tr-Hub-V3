@@ -3,7 +3,7 @@
 **Status:** Approved delivery roadmap; reconciled with merged implementation and the Master Project Baseline  
 **Last reconciled:** 2026-12-17  
 **Authoritative scope/status reference:** [Master Project Baseline v1.0](TR-HUB-V3-MASTER-BASELINE-v1.0.md)  
-**Repository baseline:** `main` at `0c9b7913d72409164468f530ec3a4b29a1ff5f57` (merged PR #27)
+**Repository baseline:** `main` at `3cd4274ee50da770303e1906a57ad57bb547caa1` (merged PR #28)
 
 This roadmap records merged milestones separately from work that remains incomplete or still requires acceptance verification. A passing CI run verifies the tested code in that run; it does not establish production deployment or full module acceptance. The repository baseline is the commit against which this reconciliation was checked; update it when a later verified main-branch change materially changes this roadmap.
 
@@ -46,7 +46,8 @@ This roadmap records merged milestones separately from work that remains incompl
 - [x] PR #25 merged: approved IAM policy and implementation-notes alignment.
 - [x] PR #26 merged: Master Project Baseline reconciliation through PR #25.
 - [x] PR #27 merged: Implementation Roadmap reconciliation through PR #26.
-- [x] Main CI run #49993111219 passed after PR #27: backend and frontend jobs both completed successfully.
+- [x] PR #28 merged: consolidated Decisions Baseline, Implementation Roadmap, and Master Project Baseline reconciliation through PR #27.
+- [x] Main CI run [#49996303110](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/49996303110) passed on the PR #28 merge commit: backend and frontend jobs both completed successfully.
 
 The PR history above records merged repository changes; it does not imply production deployment or full acceptance of the corresponding domain.
 
@@ -81,8 +82,8 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
 - [x] Implementation Roadmap — reconciled through PR #27; repository baseline and merged history updated.
-- [x] Decisions Baseline — included in consolidated PR #28; username-only identity retained and open membership lifecycle and `RolePermission` questions explicitly recorded without resolving them (pending merge).
-- [x] Master Project Baseline — included in this consolidated reconciliation through PR #27 (pending PR #28 merge).
+- [x] Decisions Baseline — PR #28 merged; username-only identity retained and open membership lifecycle and `RolePermission` questions explicitly recorded without resolving them.
+- [x] Master Project Baseline — PR #28 merged; verified main baseline through PR #27 and documentation status reconciled.
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
 
@@ -90,11 +91,10 @@ This register tracks documentation reconciliation, not implementation completion
 
 ## 5. Approved delivery sequence
 
-1. Complete and close the consolidated baseline-document reconciliation PR; then move to Foundation and IAM acceptance.
-2. Complete Foundation and IAM acceptance, including role/resource authorization coverage and account lifecycle security tests.
-3. Complete shared application foundations: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and reusable UI primitives.
-4. Implement the remaining approved modules in dependency order, with API authorization, automated tests, and user acceptance checks included in each module.
-5. Reassess deployment readiness separately, including a fresh read-only database/RLS review and a separately approved deployment/migration plan.
+1. Complete Foundation and IAM acceptance, including role/resource authorization coverage and account lifecycle security tests.
+2. Complete shared application foundations: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and reusable UI primitives.
+3. Implement the remaining approved modules in dependency order, with API authorization, automated tests, and user acceptance checks included in each module.
+4. Reassess deployment readiness separately, including a fresh read-only database/RLS review and a separately approved deployment/migration plan.
 
 The exact order of the remaining domain modules should follow their approved dependencies and be confirmed before implementation begins. This roadmap does not authorize new modules or change the approved scope.
 
@@ -122,5 +122,6 @@ The exact order of the remaining domain modules should follow their approved dep
 - **v1.0 — 2026-12-16:** Original project-owner-approved Implementation Roadmap.
 - **v1.0 reconciliation — 2026-12-17 (PR #22):** Reconciled the roadmap with the merged implementation state at that time.
 - **v1.0 reconciliation — 2026-12-17 (PR #27):** Aligns the repository baseline and merged PR history through PR #26, refreshes the documentation reconciliation register, and records the verified CI evidence while preserving the approved scope, delivery sequence, and production safety gates.
-- **v1.0 reconciliation — 2026-12-17 (proposed PR #28):** Consolidates the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27 and the verified `main` commit.
+- **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Consolidated the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27.
+- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, proposed):** Updates the repository baseline to the PR #28 merge commit, records successful post-merge CI, and advances the next delivery step to Foundation and IAM acceptance.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
