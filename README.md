@@ -3,6 +3,7 @@
 Independent implementation of TR Hub for one Training & Development Committee in Qalyubia.
 
 ## Approved module scope
+
 1. Foundation
 2. IAM
 3. Members Management
@@ -13,49 +14,77 @@ Independent implementation of TR Hub for one Training & Development Committee in
 8. Evaluation & Performance Management
 9. Audit Log
 
-No additional modules are in scope for this phase.
+No additional modules are in scope for this phase. Training Impact Measurement is not an active module.
 
-## Stack
+## Technology stack
+
 - Backend: Django + Django REST Framework
 - Frontend: React + TypeScript + Vite
 - Database: PostgreSQL
 - Local orchestration: Docker Compose
 
-## Identity baseline
-- Custom Django user model is defined before the first migration.
-- Username is the login identifier; the custom User model has no email field.
+## Identity and access baseline
+
+- Username and password are the authentication credentials; the custom User model has no email field.
 - Display name mirrors username.
-- Exactly one platform Super Admin is created through an internal management command, not public registration.
-- The platform Super Admin is separate from committee membership and committee roles.
+- The platform Super Admin is separate from committee membership and committee roles, and is provisioned through the internal bootstrap flow.
+- The four designated leadership positions are Chair (`ADMIN`), Deputy Chair (`DEPUTY_ADMIN`), Governorate Coordinator (`ADMIN`), and Deputy Governorate Coordinator (`ADMIN`).
+- Ordinary committee members use `MEMBER`; individual permission grants are supported by the IAM data model.
+- Each committee account is linked to a committee membership. Public self-registration is not part of the approved workflow.
+
+## Product experience baseline
+
+- Arabic and English interface copy with RTL/LTR direction.
+- Light and dark themes.
+- Authenticated committee workspace with a dedicated Members Management experience.
+- Member account actions are permission-gated and integrated with the IAM API.
 
 ## Scope guardrails
+
 - V3 is independent. Preserve V2 unchanged; do not copy its code, migrations, schema, or data automatically.
 - One committee / one governorate only.
-- Four committee leadership accounts: Chair (`ADMIN`), Deputy Chair (`DEPUTY_ADMIN`), Governorate Coordinator (`ADMIN`), Deputy Governorate Coordinator (`ADMIN`).
-- Ordinary committee members use `MEMBER` and assigned permissions.
 - No mandatory email, OTP, invitation code, verification code, or public registration.
-- Arabic and English; RTL/LTR; light/dark.
-- Zero-budget development baseline; demo data only.
-- Training Impact Measurement is not an active module.
+- Zero-budget development baseline; use demo data for development and testing.
+- Do not introduce modules beyond the approved scope above.
 
-## Start
+## Local development
+
 1. Copy `.env.example` to `.env` and set local-only values.
 2. Run `docker compose up --build`.
-3. Backend is exposed on http://localhost:8000 and frontend on http://localhost:5173.
+3. The local configuration exposes the backend on http://localhost:8000 and the frontend on http://localhost:5173.
 
-## Current implementation status (2026-12-16)
+## Implementation snapshot (2026-12-17)
 
-This is an actively implemented but incomplete system. The verified repository contains:
-- A custom username-only User model, internal Super Admin bootstrap command, CSRF-protected login/logout, current-user endpoint, and authentication tests.
-- IAM models, seeded role/position/permission catalog, static permission evaluation code, and tests.
-- A Foundation app and the Django/React/Vite/Docker Compose project scaffold.
-- Applied initial Django/IAM migrations in the connected Supabase PostgreSQL database.
+This repository is under active development and is not yet a completed production system.
 
-Important remaining work:
-- Complete member account provisioning with one-time temporary passwords and forced password change.
-- Enforce `session_version` on authenticated requests and complete global session invalidation.
-- Reconcile the duplicate IAM evaluators (`permissions.py` and `policy.py`) without changing approved permission outcomes, then complete endpoint-level authorization.
-- Implement the global Light/Dark theme, Arabic/English and RTL/LTR foundations, responsive application shell, and module experiences.
-- Implement the remaining approved modules.
+### Implemented in the current codebase
 
-The current UI is primarily Login and authenticated identity/session state; this is not yet a completed production system. See [Master Project Baseline](docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md) for the verified module-by-module status and implementation sequence.
+- Custom username-only Django User model, CSRF-protected login/logout, current-user endpoint, and platform Super Admin bootstrap flow.
+- Password change flow, including the forced-change flag used for temporary credentials.
+- IAM role, organizational position, permission, membership-role, and member-specific permission-grant models.
+- Member account provisioning and account actions: activation, deactivation, temporary-password reset, and session revocation.
+- Dedicated Members Management UI connected to the IAM API, with Arabic/English copy and permission-aware controls.
+- Audit event recording for authentication and member-account security actions.
+- Light/dark theme provider and language-direction handling in the application shell.
+- Leadership-position occupancy constraints and safeguards around the active Admin population.
+
+### Not yet represented as completed modules
+
+The following approved areas still require implementation and/or dedicated acceptance verification; their presence in the approved scope must not be read as evidence that they are complete:
+
+- Planning & Projects
+- Training Management
+- Surveys Management
+- Trainers Management
+- Evaluation & Performance Management
+
+Foundation and IAM also require continued end-to-end acceptance review beyond the implemented flows listed above. Audit Log has backend event-recording foundations; its complete user-facing review experience is not claimed as finished here.
+
+### Verification notes
+
+- The repository has had successful CI runs covering frontend build, Django checks, migration checks, and backend tests on the latest reviewed main-branch change.
+- CI success does not by itself establish production readiness or prove that every approved workflow has passed end-to-end acceptance testing.
+- No production database migration is implied by this README.
+- Session-version enforcement across every authenticated request and the full session-invalidation path remain subject to explicit security acceptance verification.
+
+See [Master Project Baseline](docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md), [Implementation Roadmap](docs/IMPLEMENTATION-ROADMAP.md), and [Decisions Baseline](docs/DECISIONS-BASELINE.md) for project decisions and the remaining delivery plan. These documents are being reconciled against the current repository state.
