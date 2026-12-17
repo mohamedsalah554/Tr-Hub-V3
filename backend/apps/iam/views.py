@@ -152,6 +152,11 @@ class MemberAccountsView(APIView):
         try:
             with transaction.atomic():
                 if role_code == "ADMIN":
+                    if membership.status != CommitteeMembership.Status.ACTIVE:
+                        return Response(
+                            {"detail": "Only an active membership can be assigned the ADMIN role."},
+                            status=409,
+                        )
                     if not lock_admin_position_rows():
                         return Response(
                             {"detail": "The three ADMIN positions are not fully configured."},
