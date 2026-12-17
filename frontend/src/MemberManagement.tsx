@@ -133,6 +133,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       if (!responses[0].ok) throw await responseError(responses[0], t.loadError)
       const list = await responses[0].json() as { results: Member[] }
       setMembers(list.results)
+      setRoleDrafts(Object.fromEntries(list.results.map(member => [member.user_id, member.roles[0] ?? ''])))
       if (responses[1] && !responses[1].ok) throw await responseError(responses[1], t.loadError)
       if (responses[1]) {
         const data = await responses[1].json() as { results: Position[] }
@@ -332,7 +333,7 @@ export default function MemberManagement({ language }: { language: Language }) {
                 {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
                 {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
                 {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
-                {has('iam.roles.assign') && !isSelf && (!member.roles.includes('ADMIN') || access?.is_platform_super_admin) && <div className="mm-role-change">
+                {has('iam.roles.assign') && member.membership_status !== 'INACTIVE' && !isSelf && (!member.roles.includes('ADMIN') || access?.is_platform_super_admin) && <div className="mm-role-change">
                   <select
                     aria-label={t.roleSelection}
                     value={roleDrafts[member.user_id] ?? member.roles[0] ?? ''}
