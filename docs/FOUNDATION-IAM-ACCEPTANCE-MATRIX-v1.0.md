@@ -99,7 +99,7 @@ The following cases should be added or explicitly confirmed before IAM acceptanc
 |---|---:|---:|---:|---:|---:|---:|
 | Anonymous | Deny | Deny | Deny | Deny | Deny | Deny |
 | Platform Super Admin | Allow | Allow | Allow, subject to seat limits | Allow, subject to last-Admin invariant | Full platform/committee authority when endpoints exist | Allow |
-| Committee Admin | Allow | Allow | Deny | Allow non-Admin targets | Allow when management APIs are implemented | Allow |
+| Committee Admin | Allow | Allow | Deny | Allow non-Admin targets | Role customization: DEPUTY_ADMIN/MEMBER only; individual grants for non-ADMIN targets except self | Allow |
 | Deputy Admin | Allow | Deny | Deny | Deny | Deny | Deny; operational audit only |
 | Member | Deny | Deny | Deny | Deny | Deny | Deny |
 
@@ -113,11 +113,13 @@ The matrix describes the approved role model and the current implementation inte
 - INACTIVE membership is terminal; rejoining creates a new membership for the same account with no inherited position, roles, or grants.
 - SUSPENDED → ACTIVE resumes the same membership and restores prior position/roles/grants unless changed by an authorized action during suspension.
 - A leadership seat occupied by another person is never reclaimed automatically.
-- Multiple roles combine by union; adding MEMBER must not cancel ADMIN.
-- Explicit DENY overrides role baseline and explicit ALLOW.
+- Exactly one active role exists per membership; role changes replace the previous role and are audited.
+- Apply role customizations (ALLOW/DENY) within the role envelope; mandatory permissions and hard restrictions are absolute.
+- Individual grants take precedence over role customizations in either direction, within the role envelope and subject to absolute guardrails.
 - Expired and revoked grants are ignored.
 - Unknown roles, unknown permission codes, invalid grant effects, and never-grantable permissions fail closed.
-- Member-specific ALLOW cannot escalate privileged permissions.
+- Member-specific ALLOW cannot escalate beyond the role envelope or bypass mandatory/hard restrictions.
+- Committee Admin cannot manage its own individual grants or individual grants for an ADMIN membership; Platform Super Admin only may manage grants for ADMIN memberships.
 - `reports.export` requires explicit grant for committee Admin; DENY overrides it; Deputy and Member cannot obtain it.
 - Platform Super Admin is resolved independently of committee membership and receives the catalog except immutable/never-grantable operations.
 - Record/object ownership, assignment, audience, and confidentiality checks remain additional mandatory gates; permission presence alone is insufficient.
@@ -160,14 +162,12 @@ The matrix describes the approved role model and the current implementation inte
 | Responsive behavior | Build succeeds; no dedicated frontend test script | Test mobile and desktop breakpoints and keyboard/accessibility basics |
 | Frontend automated tests | Build only in current package scripts | Add a test strategy and automated coverage before UI acceptance |
 
-## 7. Decisions and policy gates before final acceptance
+## 7. Approved policy and remaining implementation gates
 
-The following policy and implementation gates must remain explicit; do not silently decide them during implementation:
-
-1. **Membership lifecycle — approved 2026-12-17:** implementation must follow the approved state/transition matrix (PENDING → ACTIVE/INACTIVE, ACTIVE → SUSPENDED/INACTIVE, SUSPENDED → ACTIVE/INACTIVE), preserve historical memberships and repeated suspension cycles, create a new membership on rejoining after INACTIVE, revoke sessions for SUSPENDED/INACTIVE, and avoid automatic inheritance of position/roles/grants on rejoining. The implementation remains pending.
-2. **Hybrid role-permission model — approved 2026-12-17:** `ROLE_BASELINES` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. The current resolver still uses `ROLE_BASELINES` only; the hybrid behavior is not implemented. Before implementation, define the exact per-role customizable permission envelope, mandatory/non-removable permissions, add/remove semantics, authorized managers, audit requirements, and activation/session-refresh behavior. Database customization must never bypass hard-coded restrictions, grant outside the role envelope, or alter Platform Super Admin authority.
-3. **Position list authorization:** decide whether viewing active positions should use a read permission separate from `iam.positions.assign`.
-4. **Permission grant policy:** define which committee roles may grant/revoke individual member permissions, the approval/audit requirements, and whether a grant may be time-bounded. Existing resolver restrictions remain unchanged until the policy is approved.
+1. **Membership lifecycle — approved 2026-12-17:** implementation follows the approved state/transition matrix, preserves historical memberships and repeated suspension cycles, creates a new membership on rejoining after INACTIVE, revokes sessions for SUSPENDED/INACTIVE, and avoids automatic inheritance of position/roles/grants on rejoining. Implementation remains pending.
+2. **Hybrid role-permission policy — approved 2026-12-17:** detailed semantics are recorded in `docs/DECISIONS-BASELINE.md`. The policy is no longer open. The current resolver still uses `ROLE_BASELINES` and does not yet apply `RolePermission`; implementation remains pending separate approval.
+3. **Position list authorization:** the read permission for viewing active positions versus `iam.positions.assign` remains an implementation/design issue to resolve without granting write authority through a read endpoint.
+4. **API and schema delivery:** role assignment, role customization, individual grant APIs, database constraints, resolver changes, tests, and UI are not claimed complete and require a separate scoped implementation/database approval.
 
 ## 8. Recommended implementation order
 
@@ -182,3 +182,36 @@ The following policy and implementation gates must remain explicit; do not silen
 ## 9. Scope and safety boundary
 
 This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. The membership lifecycle product decision is approved, but this matrix does not authorize implementation, schema changes, migrations, seed data, RLS, production database operations, or deployment. The hybrid RolePermission target model is approved; its detailed customization policy and implementation remain pending.
+
+## Approved hybrid IAM policy — consolidated decision 2026-12-17
+
+This section records the project owner's completed policy decisions. It supersedes earlier statements in this document that these details remain open.
+
+### Role model and customization
+- Each committee membership has exactly one active committee role at a time: `ADMIN`, `DEPUTY_ADMIN`, or `MEMBER`. A role change replaces the previous role and is audited; roles are never combined by union.
+- `ROLE_BASELINES` is the immutable code-defined default and security guardrail. A separate code-defined Permission Envelope defines the maximum customizable permissions for each role.
+- `RolePermission` stores one active `ALLOW` or `DENY` customization per role/permission pair. `ALLOW` adds an optional permission within the role envelope, including one not present in the baseline. `DENY` disables an optional baseline permission. Removing a customization restores the original baseline behavior.
+- Mandatory permissions for every active committee role are: `iam.access.view_own`, `iam.passwords.change_own`, `members.profile.view_own`, and `members.profile.update_own`. They cannot be denied by role or individual customization.
+- Role envelopes are code-defined: ADMIN includes committee administration except platform-security and structural prohibitions; DEPUTY_ADMIN includes defined operational/management capabilities but excludes security administration and role/permission control; MEMBER is limited to member-level operational and self-service capabilities. No customization may exceed its envelope or bypass a hard restriction.
+- One active customization exists per role/permission. A change replaces the prior effect; history is retained in Audit Log. A deleted customization restores baseline behavior and does not erase audit history.
+
+### Authority to manage customizations and individual grants
+- Platform Super Admin manages customizations for all three committee roles and individual grants for any membership, subject to hard restrictions.
+- Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
+- Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
+- Deputy Admin and Member cannot manage role customizations or individual grants.
+- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
+- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+
+### Effective-permission precedence
+1. Authentication, account status, active membership, and other access prerequisites must pass.
+2. Mandatory permissions and hard/structural restrictions are absolute guardrails and cannot be overridden.
+3. Resolve the single role's `ROLE_BASELINES` and apply its `RolePermission` customization (`ALLOW` adds within envelope; `DENY` removes optional baseline access).
+4. Apply the membership's individual grant, which takes precedence over role customization in either direction: individual `ALLOW` may override a role `DENY` only when the permission is inside the role envelope and is not mandatory-prohibited; individual `DENY` blocks role-derived access.
+5. Apply record ownership, assignment, audience, confidentiality, and resource-scope checks.
+- No ALLOW at any layer bypasses mandatory restrictions, hard restrictions, inactive status, or object-level authorization.
+- Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
+
+### Implementation boundary
+These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.

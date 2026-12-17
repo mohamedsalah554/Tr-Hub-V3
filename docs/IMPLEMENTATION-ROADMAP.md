@@ -1,9 +1,9 @@
 # TR Hub V3 — Implementation Roadmap
 
-**Status:** Approved delivery roadmap; reconciled with merged implementation and the Master Project Baseline  
+**Status:** Approved delivery roadmap; reconciled through merged PR #30 and the Master Project Baseline  
 **Last reconciled:** 2026-12-17  
 **Authoritative scope/status reference:** [Master Project Baseline v1.0](TR-HUB-V3-MASTER-BASELINE-v1.0.md)  
-**Repository baseline:** `main` at `3cd4274ee50da770303e1906a57ad57bb547caa1` (merged PR #28)
+**Repository baseline:** `main` at `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (merged PR #30)
 
 This roadmap records merged milestones separately from work that remains incomplete or still requires acceptance verification. A passing CI run verifies the tested code in that run; it does not establish production deployment or full module acceptance. The repository baseline is the commit against which this reconciliation was checked; update it when a later verified main-branch change materially changes this roadmap.
 
@@ -47,7 +47,7 @@ This roadmap records merged milestones separately from work that remains incompl
 - [x] PR #26 merged: Master Project Baseline reconciliation through PR #25.
 - [x] PR #27 merged: Implementation Roadmap reconciliation through PR #26.
 - [x] PR #28 merged: consolidated Decisions Baseline, Implementation Roadmap, and Master Project Baseline reconciliation through PR #27.
-- [x] Main CI run [#49996303110](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/49996303110) passed on the PR #28 merge commit: backend and frontend jobs both completed successfully.
+- [x] Main CI run [#50004948903](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/50004948903) passed on the PR #28 merge commit: backend and frontend jobs both completed successfully.
 
 The PR history above records merged repository changes; it does not imply production deployment or full acceptance of the corresponding domain.
 
@@ -82,7 +82,7 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
 - [x] Implementation Roadmap — reconciled through PR #27; repository baseline and merged history updated.
-- [x] Decisions Baseline — PR #28 merged; username-only identity retained and open membership lifecycle and `RolePermission` questions explicitly recorded without resolving them.
+- [x] Decisions Baseline — reconciled through PR #30; membership lifecycle and detailed hybrid IAM policy approved.
 - [x] Master Project Baseline — PR #28 merged; verified main baseline through PR #27 and documentation status reconciled.
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
@@ -115,7 +115,7 @@ The exact order of the remaining domain modules should follow their approved dep
 - Approved role/permission semantics are fixed; implementation consolidation must preserve them.
 - Do not merge a PR without reviewing its diff, required CI, and explicit project-owner approval.
 - Keep documentation PRs bounded; consolidate related baseline consistency updates when they can be reviewed safely together.
-- Do not resolve the open membership lifecycle or `RolePermission` decisions by assumption.
+- The membership lifecycle and detailed hybrid `RolePermission` policy are approved; implement them only through separately approved code/database scopes.
 
 ## 8. Approval and history
 
@@ -123,5 +123,39 @@ The exact order of the remaining domain modules should follow their approved dep
 - **v1.0 reconciliation — 2026-12-17 (PR #22):** Reconciled the roadmap with the merged implementation state at that time.
 - **v1.0 reconciliation — 2026-12-17 (PR #27):** Aligns the repository baseline and merged PR history through PR #26, refreshes the documentation reconciliation register, and records the verified CI evidence while preserving the approved scope, delivery sequence, and production safety gates.
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Consolidated the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27.
-- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, proposed):** Updates the repository baseline to the PR #28 merge commit, records successful post-merge CI, and advances the next delivery step to Foundation and IAM acceptance.
+- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 merge commit and successful post-merge CI.
+- **v1.0 policy reconciliation — 2026-12-17 (PR #30, merged):** Records the approved membership lifecycle and hybrid role-permission target model; implementation remains separately gated.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
+
+## Approved hybrid IAM policy — consolidated decision 2026-12-17
+
+This section records the project owner's completed policy decisions. It supersedes earlier statements in this document that these details remain open.
+
+### Role model and customization
+- Each committee membership has exactly one active committee role at a time: `ADMIN`, `DEPUTY_ADMIN`, or `MEMBER`. A role change replaces the previous role and is audited; roles are never combined by union.
+- `ROLE_BASELINES` is the immutable code-defined default and security guardrail. A separate code-defined Permission Envelope defines the maximum customizable permissions for each role.
+- `RolePermission` stores one active `ALLOW` or `DENY` customization per role/permission pair. `ALLOW` adds an optional permission within the role envelope, including one not present in the baseline. `DENY` disables an optional baseline permission. Removing a customization restores the original baseline behavior.
+- Mandatory permissions for every active committee role are: `iam.access.view_own`, `iam.passwords.change_own`, `members.profile.view_own`, and `members.profile.update_own`. They cannot be denied by role or individual customization.
+- Role envelopes are code-defined: ADMIN includes committee administration except platform-security and structural prohibitions; DEPUTY_ADMIN includes defined operational/management capabilities but excludes security administration and role/permission control; MEMBER is limited to member-level operational and self-service capabilities. No customization may exceed its envelope or bypass a hard restriction.
+- One active customization exists per role/permission. A change replaces the prior effect; history is retained in Audit Log. A deleted customization restores baseline behavior and does not erase audit history.
+
+### Authority to manage customizations and individual grants
+- Platform Super Admin manages customizations for all three committee roles and individual grants for any membership, subject to hard restrictions.
+- Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
+- Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
+- Deputy Admin and Member cannot manage role customizations or individual grants.
+- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
+- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+
+### Effective-permission precedence
+1. Authentication, account status, active membership, and other access prerequisites must pass.
+2. Mandatory permissions and hard/structural restrictions are absolute guardrails and cannot be overridden.
+3. Resolve the single role's `ROLE_BASELINES` and apply its `RolePermission` customization (`ALLOW` adds within envelope; `DENY` removes optional baseline access).
+4. Apply the membership's individual grant, which takes precedence over role customization in either direction: individual `ALLOW` may override a role `DENY` only when the permission is inside the role envelope and is not mandatory-prohibited; individual `DENY` blocks role-derived access.
+5. Apply record ownership, assignment, audience, confidentiality, and resource-scope checks.
+- No ALLOW at any layer bypasses mandatory restrictions, hard restrictions, inactive status, or object-level authorization.
+- Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
+
+### Implementation boundary
+These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
