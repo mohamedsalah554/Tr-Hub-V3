@@ -24,14 +24,14 @@ The platform Super Admin is a platform-level identity and is not a committee mem
 
 | Role code | Assignment | Access baseline |
 |---|---|---|
-| `SUPER_ADMIN` | Exactly one platform account, provisioned internally | Platform setup and recovery; outside committee membership |
+| Platform Super Admin | Exactly one platform account, provisioned internally through the platform bootstrap; not a committee role | Full access to every permission in the catalog, including committee and platform capabilities, except structurally prohibited actions such as audit-record deletion; outside committee membership |
 | `ADMIN` | Chair, Governorate Coordinator, Deputy Governorate Coordinator | Same committee administration permission set |
 | `DEPUTY_ADMIN` | Deputy Chair | Broad committee administration access, with higher authority than MEMBER |
 | `MEMBER` | Other committee members | Assigned operational permissions only |
 
 The three committee positions mapped to `ADMIN` receive the same technical permissions. Their organizational positions remain distinct fields and must not be inferred from the role code.
 
-Multiple system roles per user are supported where explicitly assigned. The platform `SUPER_ADMIN` role is exclusive and cannot be combined with committee roles.
+Multiple committee system roles per membership are supported where explicitly assigned. Platform Super Admin is not a committee role and is represented only by the platform-level account flag; it is never combined with or represented as a committee membership role.
 
 ## 4. Permission rules
 
@@ -43,7 +43,7 @@ Multiple system roles per user are supported where explicitly assigned. The plat
 6. Report export is restricted. It must be granted explicitly and must not be assumed from ordinary membership or broad read access.
 7. A user cannot grant permissions they do not hold. Role and permission assignment must be audited.
 8. Inactive accounts or inactive committee memberships cannot access committee APIs, regardless of previously assigned roles.
-9. The platform Super Admin's powers are limited to platform administration and recovery; committee operational access requires a separately assigned committee identity only if the approved policy later allows it. The current baseline keeps the Super Admin separate from committee membership.
+9. Platform Super Admin is a separate platform-level identity, not a committee membership or committee role, but has full access to all permissions in the catalog, including committee operations, IAM, platform security, and Audit Log configuration. The only exception is any structurally prohibited action, including `auditlog.records.delete`. Every privileged action remains subject to authentication, backend enforcement, and Audit Log recording.
 
 ## 5. Provisioning and lifecycle
 
@@ -110,7 +110,9 @@ Permission checks must be tested at API level, including anonymous access, inact
 ## 10. Acceptance criteria before physical schema approval
 
 - Account, membership, organizational position, system role, and permission are distinct concepts.
-- Exactly one platform Super Admin is enforced.
+- Exactly one platform Super Admin is enforced as a platform-level identity, not as a committee role.
+- Platform Super Admin receives all catalog permissions except structurally prohibited actions such as audit-record deletion.
+- Committee `ADMIN` does not receive platform security or Audit Log configuration permissions.
 - The three `ADMIN` committee positions have identical technical permissions.
 - `DEPUTY_ADMIN` has broader authority than `MEMBER` but is not a platform Super Admin.
 - `MEMBER` permissions are explicitly assigned.
