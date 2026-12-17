@@ -66,8 +66,11 @@ def _can_manage_member_grant(user, membership):
         return False
     if membership.user_id == user.pk:
         return False
-    return "ADMIN" not in _active_roles(membership) and has_iam_permission(
-        user, "iam.permissions.grant"
+    target_roles = _active_roles(membership)
+    return (
+        len(target_roles) == 1
+        and target_roles[0] != "ADMIN"
+        and has_iam_permission(user, "iam.permissions.grant")
     )
 
 
