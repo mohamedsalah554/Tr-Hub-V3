@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 type Language = 'ar' | 'en'
-type MemberOption = { user_id: number; account?: { username: string }; membership?: { membership_id: number; role: string | null; membership_status: string } }
+type MemberOption = { user_id: number; account?: { username: string; account_is_active?: boolean }; membership?: { membership_id: number; role: string | null; membership_status: string } }
 type AccessOption = { user_id: number; is_platform_super_admin: boolean; membership: { status: string; roles: string[] } | null; permissions: string[] }
 type RolePolicy = { role: string; baseline: string[]; envelope: string[]; customizations: { permission_code: string; effect: 'ALLOW' | 'DENY'; reason: string; created_at: string; updated_at: string }[] }
 type Grant = { id: number; permission_code: string; effect: 'ALLOW' | 'DENY'; reason: string; granted_at: string; expires_at: string | null; revoked_at: string | null }
@@ -115,6 +115,7 @@ export default function AccessPolicyManagement({ language, access, members }: {
       selectedRole !== 'ADMIN'
     )
   ))
+  const canCreateGrant = canManageGrant && selectedMember?.membership?.membership_status === 'ACTIVE'
   const customizationMap = useMemo(() => new Map((policy?.customizations ?? []).map(item => [item.permission_code, item])), [policy])
   const customizablePermissions = useMemo(() => (policy?.envelope ?? []).filter(code => ![
     'iam.access.view_own', 'iam.passwords.change_own', 'members.profile.view_own', 'members.profile.update_own',
@@ -307,7 +308,7 @@ export default function AccessPolicyManagement({ language, access, members }: {
         {!selectedMembershipId ? <p className="mm-empty">{targetMembers.length ? t.chooseMember : t.noMemberships}</p> : <>
           <div className="mm-policy-meta"><span>{t.targetRole}: {selectedRole || '—'}</span><span>{selectedMember?.membership?.membership_status === 'ACTIVE' ? t.active : t.membershipInactive}</span></div>
           {!canManageGrant && <p className="mm-policy-hint">{t.grantReadOnly}</p>}
-          {canManageGrant && <form className="mm-policy-form" onSubmit={saveIndividualGrant}>
+          {canCreateGrant && <form className="mm-policy-form" onSubmit={saveIndividualGrant}>
             <label>{t.permission}<select value={grantPermission} onChange={event => setGrantPermission(event.target.value)} required>
               <option value="">{t.choosePermission}</option>
               {availableGrantPermissions.map(code => <option key={code} value={code}>{code}</option>)}
