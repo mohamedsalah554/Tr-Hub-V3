@@ -100,7 +100,7 @@ Approved behavior after owner clarification (2026-12-17):
 - For an INACTIVE membership, require ended_at and end_reason at the database level.
 - For ACTIVE memberships, preserve the existing rule that ended_at is NULL.
 - end_reason is nullable for memberships that have not been ended.
-- OTHER requires non-empty explanatory notes at the API validation layer.
+- End reason is constrained to the approved catalog; OTHER requires non-empty explanatory notes at both API and database levels.
 - Indexes and other existing membership constraints remain unchanged.
 - Do not create iam_membership_suspension or add historical membership/rejoin constraints under this decision.
 
