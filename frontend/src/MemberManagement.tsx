@@ -128,7 +128,8 @@ export default function MemberManagement({ language }: { language: Language }) {
       if (!responses[0].ok) throw await responseError(responses[0], t.loadError)
       const list = await responses[0].json() as { results: Member[] }
       setMembers(list.results)
-      if (responses[1]?.ok) {
+      if (responses[1] && !responses[1].ok) throw await responseError(responses[1], t.loadError)
+      if (responses[1]) {
         const data = await responses[1].json() as { results: Position[] }
         setPositions(data.results)
         setNewPosition(current => current || (currentAccess.is_platform_super_admin ? data.results[0]?.code : data.results.find(position => !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code))?.code) || '')
@@ -159,6 +160,7 @@ export default function MemberManagement({ language }: { language: Language }) {
     setError('')
     setBusy('create')
     setTemporaryPassword('')
+    setPasswordCopied(false)
     try {
       const token = await csrf()
       const response = await fetch('/api/iam/accounts/', {
@@ -170,6 +172,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       const data = await response.json() as { member: Member; temporary_password: string }
       setMembers(current => [...current, data.member].sort((a, b) => a.username.localeCompare(b.username)))
       setTemporaryPassword(data.temporary_password)
+      setPasswordCopied(false)
       setNewUsername('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.createError)
@@ -189,6 +192,7 @@ export default function MemberManagement({ language }: { language: Language }) {
     setBusy(member.user_id)
     setError('')
     setTemporaryPassword('')
+    setPasswordCopied(false)
     try {
       const token = await csrf()
       const response = await fetch(`/api/iam/accounts/${member.user_id}/${action}/`, {
@@ -199,6 +203,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       if (action === 'reset-password') {
         const data = await response.json() as { temporary_password: string }
         setTemporaryPassword(data.temporary_password)
+        setPasswordCopied(false)
       }
       await load()
     } catch (cause) {
@@ -223,8 +228,9 @@ export default function MemberManagement({ language }: { language: Language }) {
     return t[key] || (language === 'ar' ? position.name_ar : position.name_en)
   }
 
-  if (loading && !access) return <section className="member-management"><p className="mm-loading">{t.loading}</p></section>
-  if (access && !canView) return <section className="member-management"><h2>{t.title}</h2><p className="mm-error">{t.noAccess}</p></section>
+  if (loading && !access) return <section className="member-management"><p className="mm-loading" role="status">{t.loading}</p></section>
+  if (!access && error) return <section className="member-management"><h2>{t.title}</h2><p className="mm-error" role="alert">{error}</p><button type="button" className="mm-primary" onClick={() => void load()} disabled={loading}>{t.refresh}</button></section>
+  if (access && !canView) return <section className="member-management"><h2>{t.title}</h2><p className="mm-error" role="alert">{t.noAccess}</p></section>
 
   return (
     <section className="member-management" dir={language === 'ar' ? 'rtl' : 'ltr'}>
