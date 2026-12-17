@@ -58,12 +58,15 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertIn("auditlog.operational_events.view", permissions)
         self.assertIn("iam.roles.view", permissions)
         self.assertIn("iam.permissions.view", permissions)
+        self.assertIn("iam.positions.view", permissions)
+        self.assertNotIn("iam.positions.assign", permissions)
         self.assertNotIn("iam.roles.assign", permissions)
         self.assertNotIn("iam.permissions.grant", permissions)
         self.assertNotIn("foundation.security.manage", permissions)
         self.assertNotIn("evaluation.annual_review.finalize", permissions)
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
+        self.assertNotIn("iam.positions.view", self.resolve(roles=("MEMBER",)))
 
     def test_deputy_cannot_be_granted_full_audit_access(self):
         with self.assertRaises(ValueError):
