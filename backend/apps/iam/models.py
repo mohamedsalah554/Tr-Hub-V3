@@ -158,6 +158,7 @@ class RolePermission(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["role", "permission"], name="iam_unique_role_permission"),
+            models.CheckConstraint(condition=Q(effect__in=["ALLOW", "DENY"]), name="iam_role_permission_effect_valid"),
             models.CheckConstraint(condition=~Q(reason=""), name="iam_role_permission_reason_required"),
         ]
 
