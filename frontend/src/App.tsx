@@ -259,6 +259,7 @@ export default function App() {
       ) : activeView === 'members' ? (
         <section className="dashboard-view member-management-page">
           <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{language === 'ar' ? 'إدارة الأعضاء والصلاحيات' : 'Member & Access Management'}</h1><p>{language === 'ar' ? 'إدارة مستقلة لحسابات أعضاء اللجنة وصلاحيات الوصول.' : 'A dedicated workspace for committee accounts and access.'}</p></div><div className="mm-heading-actions"><button className="language-button" type="button" onClick={() => setActiveView('home')}>{language === 'ar' ? 'العودة للرئيسية' : 'Back to dashboard'}</button><button className="language-button" type="button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div></div>
+          <MemberManagement language={language} />
         </section>
       ) : (
         <section className="dashboard-view">
@@ -280,7 +281,6 @@ export default function App() {
             </form>}
             {bootstrapPassword && <div className="bootstrap-secret"><strong>{t.bootstrapPassword}</strong><code>{bootstrapPassword}</code><p>{t.bootstrapCopy}</p></div>}
           </section>}
-          <MemberManagement language={language} />
         </section>
       )}
       <footer className="footer"><span>{t.tagline}</span><span>TR HUB V3 · AFRICA/CAIRO</span></footer>
