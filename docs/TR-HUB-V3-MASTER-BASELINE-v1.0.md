@@ -116,6 +116,9 @@ Relevant merged pull requests:
 - [PR #26](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/26) — Master Project Baseline reconciliation through PR #25.
 - [PR #27](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/27) — Implementation Roadmap reconciliation through PR #26.
 - [PR #28](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/28) — consolidated Decisions Baseline, Implementation Roadmap, and Master Project Baseline reconciliation through PR #27.
+- [PR #32](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/32) — hybrid role-permission resolver, role customization and individual grant APIs, audit integration, and migration.
+- [PR #33](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/33) — role transition API/UI and revocation of prior individual grants.
+- [PR #34](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/34) — structured membership end details, validation, API/UI, audit metadata, and migration.
 
 All listed pull requests are merged. PR #26 and PR #27 are included in the verified repository history. This does not imply production deployment or full acceptance of the corresponding domain.
 
