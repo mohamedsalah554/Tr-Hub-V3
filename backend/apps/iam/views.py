@@ -54,6 +54,13 @@ def serialize_membership(membership):
         "display_name": membership.user.display_name,
         "account_is_active": membership.user.is_active,
         "membership_status": membership.status,
+        "ended_at": membership.ended_at,
+        "end_reason": membership.end_reason,
+        "end_decision_number": membership.end_decision_number,
+        "end_approved_by_id": membership.end_approved_by_id,
+        "end_approved_authority": membership.end_approved_authority,
+        "end_notes": membership.end_notes,
+        "ended_by_id": membership.ended_by_id,
         "position": {
             "code": membership.position.code,
             "name_ar": membership.position.name_ar,
@@ -268,6 +275,60 @@ class MemberAccountActionView(APIView):
                 status=400,
             )
 
+        end_details = None
+        if action == "deactivate":
+            allowed_reasons = {
+                "RESIGNATION",
+                "TERM_END",
+                "ADMINISTRATIVE_DECISION",
+                "REMOVAL",
+                "VOLUNTARY_WITHDRAWAL",
+                "INACTIVITY",
+                "OTHER",
+            }
+            reason = request.data.get("end_reason")
+            if not isinstance(reason, str) or reason.strip().upper() not in allowed_reasons:
+                return Response(
+                    {"detail": "A valid end_reason is required."},
+                    status=400,
+                )
+            reason = reason.strip().upper()
+            decision_number = request.data.get("end_decision_number", "")
+            approving_authority = request.data.get("end_approved_authority", "")
+            notes = request.data.get("end_notes", "")
+            if not all(isinstance(value, str) for value in [decision_number, approving_authority, notes]):
+                return Response(
+                    {"detail": "End decision number, approving authority, and notes must be text."},
+                    status=400,
+                )
+            decision_number = decision_number.strip()
+            approving_authority = approving_authority.strip()
+            notes = notes.strip()
+            if len(decision_number) > 100 or len(approving_authority) > 200:
+                return Response({"detail": "End decision details exceed the allowed length."}, status=400)
+            if reason == "OTHER" and not notes:
+                return Response(
+                    {"detail": "Notes are required when end_reason is OTHER."},
+                    status=400,
+                )
+            approved_by_id = request.data.get("end_approved_by_id")
+            approved_by = None
+            if approved_by_id not in (None, ""):
+                try:
+                    approved_by = User.objects.get(pk=int(approved_by_id))
+                except (TypeError, ValueError, User.DoesNotExist):
+                    return Response(
+                        {"detail": "The approving user does not exist."},
+                        status=400,
+                    )
+            end_details = {
+                "end_reason": reason,
+                "end_decision_number": decision_number,
+                "end_approved_by": approved_by,
+                "end_approved_authority": approving_authority,
+                "end_notes": notes,
+            }
+
         if action == "reset-password":
             # Keep the credential reset and its audit record in one transaction.
             with transaction.atomic():
@@ -353,14 +414,40 @@ class MemberAccountActionView(APIView):
                 locked_user.save(update_fields=["is_active", "session_version"])
                 locked_membership.status = CommitteeMembership.Status.INACTIVE
                 locked_membership.ended_at = timezone.now()
-                locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+                locked_membership.end_reason = end_details["end_reason"]
+                locked_membership.end_decision_number = end_details["end_decision_number"]
+                locked_membership.end_approved_by = end_details["end_approved_by"]
+                locked_membership.end_approved_authority = end_details["end_approved_authority"]
+                locked_membership.end_notes = end_details["end_notes"]
+                locked_membership.ended_by = request.user
+                locked_membership.save(update_fields=[
+                    "status",
+                    "ended_at",
+                    "end_reason",
+                    "end_decision_number",
+                    "end_approved_by",
+                    "end_approved_authority",
+                    "end_notes",
+                    "ended_by",
+                    "updated_at",
+                ])
                 record_event(
                     event_code="iam.account.deactivated",
                     actor=request.user,
                     target_type="account",
                     target_id=locked_user.pk,
                     request=request,
-                    metadata={"username": locked_user.username},
+                    metadata={
+                        "username": locked_user.username,
+                        "membership_end": {
+                            "reason": locked_membership.end_reason,
+                            "decision_number": locked_membership.end_decision_number,
+                            "approved_by_id": locked_membership.end_approved_by_id,
+                            "approved_authority": locked_membership.end_approved_authority,
+                            "notes": locked_membership.end_notes,
+                            "ended_at": locked_membership.ended_at.isoformat(),
+                        },
+                    },
                 )
                 return Response(
                     {
@@ -379,7 +466,23 @@ class MemberAccountActionView(APIView):
             locked_membership.user = locked_user
             locked_membership.status = CommitteeMembership.Status.ACTIVE
             locked_membership.ended_at = None
-            locked_membership.save(update_fields=["status", "ended_at", "updated_at"])
+            locked_membership.end_reason = None
+            locked_membership.end_decision_number = ""
+            locked_membership.end_approved_by = None
+            locked_membership.end_approved_authority = ""
+            locked_membership.end_notes = ""
+            locked_membership.ended_by = None
+            locked_membership.save(update_fields=[
+                "status",
+                "ended_at",
+                "end_reason",
+                "end_decision_number",
+                "end_approved_by",
+                "end_approved_authority",
+                "end_notes",
+                "ended_by",
+                "updated_at",
+            ])
             record_event(
                 event_code="iam.account.activated",
                 actor=request.user,
