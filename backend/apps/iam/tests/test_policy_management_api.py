@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -354,7 +355,11 @@ class HybridPermissionManagementAPITests(TestCase):
         }
 
         self.member_membership.status = CommitteeMembership.Status.INACTIVE
-        self.member_membership.save(update_fields=["status", "updated_at"])
+        self.member_membership.ended_at = timezone.now()
+        self.member_membership.end_reason = "RESIGNATION"
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
 
         self._as(self.admin)
         admin_response = self.client.post(url, payload, format="json")
@@ -370,7 +375,11 @@ class HybridPermissionManagementAPITests(TestCase):
         ).exists())
 
         self.member_membership.status = CommitteeMembership.Status.ACTIVE
-        self.member_membership.save(update_fields=["status", "updated_at"])
+        self.member_membership.ended_at = None
+        self.member_membership.end_reason = None
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
         self.member.is_active = False
         self.member.save(update_fields=["is_active"])
 
