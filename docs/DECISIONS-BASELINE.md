@@ -26,6 +26,32 @@
 - Arabic and English, RTL and LTR, light and dark themes.
 - Zero-budget development baseline and demo data only.
 
+## Approved decision — Foundation logical design v1.0
+
+The project owner approved the consolidated logical design for Foundation Parts 00–07. The full behavior, ownership boundaries, service contracts, and deferred technical decisions are specified in [Foundation Logical Design v1.0](FOUNDATION-LOGICAL-DESIGN-v1.0.md). Its implementation and acceptance status are tracked separately in [Foundation & IAM Acceptance Matrix v1.0](FOUNDATION-IAM-ACCEPTANCE-MATRIX-v1.0.md).
+
+The approved Foundation scope is:
+1. Scope & Architecture.
+2. System Settings Management.
+3. Localization & User Preferences.
+4. Theme Management.
+5. Shared Application Shell.
+6. Notifications & Error Handling.
+7. Reference Data Management.
+8. Accessibility & Responsive Experience.
+
+Cross-cutting invariants:
+- Foundation provides shared platform capabilities for the nine approved modules; each module retains ownership of its domain data, business rules, events, and module-specific translation resources.
+- IAM remains the sole authority for identities, roles, permissions, and authorization decisions. Foundation must not implement a parallel authorization engine or alter approved IAM semantics.
+- System-setting definitions are code-defined in the Baseline; only approved overrides are stored in the database. User preferences are separate from system settings.
+- V3 supports Arabic and English only; Arabic is the default/fallback. The platform timezone is `Africa/Cairo`; timestamps are stored in UTC and displayed in Cairo time. Gregorian calendar, 12-hour time display, Western digits, and EGP default are retained.
+- Theme modes are Light, Dark, and System; System is the default. User language and theme preferences are account-persisted, with localStorage serving only as a temporary cache.
+- Foundation owns shared notification infrastructure and the general reference-data service; modules own notification events/content/recipients and domain-specific reference data.
+- Foundation provides shared error/feedback and responsive/accessibility behavior; modules consume these contracts rather than duplicating them.
+- Approval of logical design does not mean implementation or acceptance. Technical design, implementation, tests, and production operations remain separately gated.
+
+This decision is recorded on the documentation branch `docs/foundation-logical-design-v1` pending the consolidated documentation pull request.
+
 ## Approved module sequence
 1. Foundation
 2. IAM
