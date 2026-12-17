@@ -115,7 +115,9 @@ export default function AccessPolicyManagement({ language, access, members }: {
       selectedRole !== 'ADMIN'
     )
   ))
-  const canCreateGrant = canManageGrant && selectedMember?.membership?.membership_status === 'ACTIVE'
+  const canCreateGrant = canManageGrant &&
+    selectedMember?.membership?.membership_status === 'ACTIVE' &&
+    selectedMember?.account?.account_is_active === true
   const customizationMap = useMemo(() => new Map((policy?.customizations ?? []).map(item => [item.permission_code, item])), [policy])
   const customizablePermissions = useMemo(() => (policy?.envelope ?? []).filter(code => ![
     'iam.access.view_own', 'iam.passwords.change_own', 'members.profile.view_own', 'members.profile.update_own',
