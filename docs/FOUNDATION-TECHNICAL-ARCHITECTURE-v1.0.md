@@ -149,7 +149,6 @@ These rules preserve the approved IAM model and do not amend its roles, permissi
 - Use `transaction.on_commit` for appropriate actions that must occur only after a successful commit.
 - Do not introduce Redis, Celery, or a message broker without a concrete, documented use case and an explicit decision.
 - Use Docker and Docker Compose for the current development/runtime baseline.
-- Keep file-storage integration behind a replaceable interface; do not bind the architecture prematurely to a specific external provider.
 - Reconcile the PostgreSQL major-version difference currently observed between local Compose configuration and CI before relying on environment parity.
 
 No database migrations, schema changes, seed data, RLS policies, or infrastructure deployment are authorized by this architecture approval.
@@ -201,7 +200,8 @@ The following require their own detailed design and approval before implementati
 - Migration sequencing and migration safety strategy.
 - Detailed API contracts and service interfaces.
 - Concrete frontend testing framework and test organization, if not already established.
-- Background processing or external storage choices, if a real use case emerges.
+- File-storage integration contract and provider selection, if a concrete use case emerges.
+- Background processing choices, if a real use case emerges.
 - Deployment and production operations architecture.
 
 ## 12. Approval Record
