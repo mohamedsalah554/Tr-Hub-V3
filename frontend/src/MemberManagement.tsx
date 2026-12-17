@@ -227,9 +227,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       t.confirmRoleChange,
       `${t[`role_${currentRole}` as keyof typeof t] || currentRole} → ${t[`role_${nextRole}` as keyof typeof t] || nextRole}`,
       t.roleGrantWarning,
-    ].join('\
-\
-')
+    ].join(' | ')
     if (!window.confirm(confirmation)) return
     setBusy(member.user_id)
     setError('')
