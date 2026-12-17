@@ -297,9 +297,9 @@ The checklist below records design approval, not production deployment or comple
 
 - [x] Approve extending `accounts_user` with `session_version`.
 - [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
-- [x] Approve historical membership rows with at most one current membership per user.
-- [x] Approve PENDING, ACTIVE, SUSPENDED, and terminal INACTIVE states and the explicit transition matrix.
-- [x] Approve repeated suspension/resumption history, multi-reason membership ending, manual audited task reassignment, and fresh role/position assignment on rejoining.
+- [x] Retain one-to-one membership per account and the existing activate/deactivate behavior.
+- [x] Approve structured end details: reason, optional decision and approving-authority data, notes, actor, timestamp, and immutable audit metadata.
+- [x] Keep the existing status values; do not add PENDING, historical membership rows, a new rejoin flow, or a separate suspension-history workflow.
 - [x] Approve the five organizational position reference values.
 - [x] Approve the three committee roles and separation from platform Super Admin.
 - [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
@@ -307,7 +307,7 @@ The checklist below records design approval, not production deployment or comple
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 - [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
-- [ ] Implement the approved membership-history schema, constraints, lifecycle services/APIs, session revocation, audit events, and tests after separate implementation/database approval.
+- [ ] Complete structured membership end-detail fields, validation, API/UI capture, audit coverage, and migration under the approved implementation scope.
 - [x] Approve the hybrid role-permission model: immutable code-defined `ROLE_BASELINES` guardrails with controlled database customization through `RolePermission`.
 - [x] Approve detailed hybrid customization policy, role envelopes, mandatory permissions, manager authority, precedence, immediate activation, quarterly review, and audit rules.\n- [ ] Implement the approved hybrid resolver/API/UI only after separate scoped code/database approval; current authorization still uses static role baselines.
 
