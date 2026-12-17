@@ -13,7 +13,7 @@ Roles are technical authorization roles. Organizational positions remain separat
 - Deputy Chair — `DEPUTY_ADMIN`
 - Other committee members — `MEMBER`
 
-The three `ADMIN` positions have identical permissions. One user may hold multiple committee roles where explicitly assigned. The platform Super Admin remains separate from committee membership and is not an ordinary committee role.
+The three `ADMIN` positions have identical committee permissions. One committee membership may hold multiple committee roles where explicitly assigned. Platform Super Admin is a separate platform-level identity, not a committee role or membership; it receives every permission in the catalog, including committee and platform permissions, except structurally prohibited actions such as `auditlog.records.delete`.
 
 ## 2. Permission semantics
 
@@ -50,13 +50,13 @@ The following permissions are not implied by broad module access and must be gra
 | `iam.roles.assign` | Yes | No | No |
 | `iam.permissions.grant` | Yes | No | No |
 | `iam.accounts.deactivate` | Yes | No by default | No |
-| `foundation.security.manage` | Yes | No | No |
-| `auditlog.configuration.manage` | Yes | No | No |
+| `foundation.security.manage` | No — Platform Super Admin only | No | No |
+| `auditlog.configuration.manage` | No — Platform Super Admin only | No | No |
 | `evaluation.annual_review.finalize` | Yes | No by default | No |
 | `evaluation.annual_review.reopen` | Yes | No | No |
 | `auditlog.records.delete` | No — append-only policy | No | No |
 
-Even an ADMIN cannot delete immutable audit records. Any exceptional retention/legal process must be handled outside ordinary application permissions and must not silently rewrite audit history.
+Committee ADMIN and DEPUTY_ADMIN do not receive platform security configuration or Audit Log configuration permissions. Platform Super Admin receives both, as part of its full-catalog authority. No principal, including Platform Super Admin, receives `auditlog.records.delete`; audit records are append-only. Any exceptional retention/legal process must be handled outside ordinary application permissions and must not silently rewrite audit history.
 
 ## 5. Member-specific grants
 
@@ -110,24 +110,27 @@ Never log passwords, password hashes, raw session keys, CSRF tokens, or database
 
 ## 9. Permission code convention
 
-Use immutable codes in the form `<module>.<resource>.<action>`. Initial examples:
+Use immutable codes in the form `<module>.<resource>.<action>`. Examples below are exact codes from the approved Permission Catalog v1.0 (not an exhaustive list):
 - `foundation.settings.view`
 - `foundation.settings.manage`
+- `foundation.security.manage` (Platform Super Admin only)
 - `iam.accounts.view`
 - `iam.accounts.create`
 - `iam.accounts.deactivate`
 - `iam.roles.assign`
 - `iam.permissions.grant`
-- `members.profile.view`
+- `members.profile.view_own`
 - `planning.projects.manage`
 - `training.programs.manage`
 - `surveys.responses.view`
-- `trainers.records.manage`
+- `trainers.records.view`
+- `trainers.records.create`
 - `evaluation.annual_review.finalize`
 - `auditlog.records.view`
+- `auditlog.configuration.manage` (Platform Super Admin only)
 - `reports.export`
 
-The final permission catalog will enumerate exact actions per module after this matrix is approved. These examples are not yet seed data.
+The complete exact code set and bilingual labels are enumerated in the approved Permission Catalog v1.0. Do not use unlisted shorthand or legacy examples as permission codes.
 
 ## 10. Historical approval questions — superseded
 
@@ -138,4 +141,4 @@ These questions were resolved by the project owner. The decisions are reflected 
 
 The project owner approved this permission matrix as v1.0. The role baselines, sensitive permission restrictions, record-scope rules, member-specific grants, and audit requirements in this document are the approved baseline for IAM implementation.
 
-The exact permission catalog, endpoint-level enforcement, and automated tests must be completed before any database migration or Supabase schema operation. Any change to this approved policy must be documented as a reviewed revision.
+The exact permission catalog and bilingual labels are approved in Permission Catalog v1.0. Endpoint-level enforcement and automated tests remain implementation/acceptance work before any database migration or Supabase schema operation. Any change to this approved policy must be documented as a reviewed revision.
