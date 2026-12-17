@@ -55,6 +55,8 @@ No additional modules are in scope for this phase. Training Impact Measurement i
 
 ## Implementation snapshot (2026-12-17)
 
+**Verified main baseline:** `3cd4274ee50da770303e1906a57ad57bb547caa1` (merged PR #28).
+
 This repository is under active development and is not yet a completed production system.
 
 ### Implemented in the current codebase
@@ -82,9 +84,9 @@ Foundation and IAM also require continued end-to-end acceptance review beyond th
 
 ### Verification notes
 
-- The repository has had successful CI runs covering frontend build, Django checks, migration checks, and backend tests on the latest reviewed main-branch change.
+- Main CI run [#49996303110](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/49996303110), on the verified baseline above, completed successfully; Backend and Frontend jobs both passed. The run validates the checks it executed, not production readiness or full end-to-end acceptance.
 - CI success does not by itself establish production readiness or prove that every approved workflow has passed end-to-end acceptance testing.
 - No production database migration is implied by this README.
 - Session-version enforcement across every authenticated request and the full session-invalidation path remain subject to explicit security acceptance verification.
 
-See [Master Project Baseline](docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md), [Implementation Roadmap](docs/IMPLEMENTATION-ROADMAP.md), and [Decisions Baseline](docs/DECISIONS-BASELINE.md) for project decisions and the remaining delivery plan. These documents are being reconciled against the current repository state.
+See [Master Project Baseline](docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md), [Implementation Roadmap](docs/IMPLEMENTATION-ROADMAP.md), and [Decisions Baseline](docs/DECISIONS-BASELINE.md) for project decisions and the remaining delivery plan. These documents record the approved scope, current verified implementation state, and remaining acceptance work against the repository baseline stated above.
