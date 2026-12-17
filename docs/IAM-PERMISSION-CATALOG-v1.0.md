@@ -144,7 +144,7 @@ This table defines the baseline role grants. "Assigned only" means the permissio
 |---|---|---|---|
 | Foundation settings/references | All except platform-only capabilities | View only | None |
 | Foundation security | None — Platform Super Admin only | None | None |
-| IAM account/membership administration | All committee account and membership actions | View accounts and memberships | Own account only |
+| IAM account/membership administration | All committee account and membership actions | View accounts, memberships, and organizational positions; no assignment authority | Own account only |
 | IAM role/permission administration | Role assignment and individual grants | None | None |
 | IAM session/password administration | Reset/revoke for authorized accounts | No global reset/revoke | Change own password; logout |
 | Members Management | All member record actions | Operational member record actions | Assigned records/actions; own profile |
