@@ -1,7 +1,11 @@
+from unittest.mock import patch
+
 from django.test import Client, TestCase
 from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.models import Session
 
 from apps.accounts.models import User
+from apps.auditlog.models import AuditEvent
 
 
 class SessionAuthenticationTests(TestCase):
@@ -39,6 +43,20 @@ class SessionAuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["user"]["username"], "test.member")
         self.assertEqual(self.client.get("/api/accounts/me/").status_code, 200)
+        self.assertTrue(AuditEvent.objects.filter(event_code="auth.login.succeeded", actor=self.user).exists())
+
+
+    @patch("apps.accounts.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_login_session_is_not_committed_when_audit_write_fails(self, _record_event):
+        sessions_before = Session.objects.count()
+        with self.assertRaises(RuntimeError):
+            self.login()
+        self.assertEqual(Session.objects.count(), sessions_before)
+        self.assertFalse(
+            AuditEvent.objects.filter(
+                event_code="auth.login.succeeded", actor=self.user
+            ).exists()
+        )
 
     def test_invalid_password_is_rejected(self):
         response = self.login(password="wrong-password")
@@ -78,6 +96,7 @@ class SessionAuthenticationTests(TestCase):
         response = self.client.post("/api/accounts/logout/", **headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.client.get("/api/accounts/me/").status_code, 403)
+        self.assertTrue(AuditEvent.objects.filter(event_code="auth.logout", actor=self.user).exists())
 
     def test_logout_requires_csrf(self):
         self.assertEqual(self.login().status_code, 200)

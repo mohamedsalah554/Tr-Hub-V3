@@ -372,3 +372,12 @@ class PermissionEngineParityTests(SimpleTestCase):
                 member_grants={"planning.projects.manage": "DENY"},
             )
         )
+
+    def test_admin_has_committee_control_but_not_platform_security_controls(self):
+        permissions = self.resolve(roles=("ADMIN",))
+        self.assertIn("foundation.settings.manage", permissions)
+        self.assertIn("iam.accounts.create", permissions)
+        self.assertIn("iam.permissions.grant", permissions)
+        self.assertNotIn("foundation.security.manage", permissions)
+        self.assertNotIn("auditlog.configuration.manage", permissions)
+        self.assertNotIn("reports.export", permissions)

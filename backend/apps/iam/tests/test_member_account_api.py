@@ -1,7 +1,10 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.auditlog.models import AuditEvent
 from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role
 
 
@@ -178,6 +181,11 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertTrue(payload["member"]["account_is_active"])
         self.assertTrue(payload["member"]["membership_status"] == "ACTIVE")
         self.assertEqual(response["Cache-Control"], "no-store, private")
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.created",
+            actor=self.admin,
+            target_type="account",
+        ).exists())
 
         created = User.objects.get(username="new.member")
         self.assertTrue(created.must_change_password)
@@ -240,6 +248,48 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertTrue(target.must_change_password)
         self.assertTrue(target.check_password(payload["temporary_password"]))
         self.assertEqual(target.session_version, old_version + 1)
+        event = AuditEvent.objects.get(
+            event_code="iam.account.password_reset", target_id=str(target.pk)
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertNotIn("temporary_password", event.metadata)
+
+
+    @patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_password_reset_rolls_back_when_audit_write_fails(self, _record_event):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_session_version = target.session_version
+        old_password = "Strong-member-password-2026!"
+        with self.assertRaises(RuntimeError):
+            self.client.post(
+                f"/api/iam/accounts/{target.pk}/reset-password/", {}, format="json"
+            )
+        target.refresh_from_db()
+        self.assertTrue(target.check_password(old_password))
+        self.assertEqual(target.session_version, old_session_version)
+        self.assertFalse(
+            AuditEvent.objects.filter(
+                event_code="iam.account.password_reset", target_id=str(target.pk)
+            ).exists()
+        )
+
+    @patch("apps.iam.views.record_event", side_effect=RuntimeError("audit store unavailable"))
+    def test_session_revocation_rolls_back_when_audit_write_fails(self, _record_event):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        old_session_version = target.session_version
+        with self.assertRaises(RuntimeError):
+            self.client.post(
+                f"/api/iam/accounts/{target.pk}/revoke-sessions/", {}, format="json"
+            )
+        target.refresh_from_db()
+        self.assertEqual(target.session_version, old_session_version)
+        self.assertFalse(
+            AuditEvent.objects.filter(
+                event_code="iam.account.sessions_revoked", target_id=str(target.pk)
+            ).exists()
+        )
 
     def test_member_cannot_reset_another_members_password(self):
         self._as(self.member)
@@ -319,6 +369,27 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertIsNone(membership.ended_at)
         self.assertEqual(target.session_version, old_version + 2)
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.deactivated", target_id=str(target.pk), actor=second_admin
+        ).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.activated", target_id=str(target.pk), actor=second_admin
+        ).exists())
+
+    def test_admin_can_revoke_member_sessions_and_audit_it(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/revoke-sessions/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        target.refresh_from_db()
+        self.assertEqual(target.session_version, 2)
+        event = AuditEvent.objects.get(
+            event_code="iam.account.sessions_revoked", target_id=str(target.pk)
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertNotIn("password", str(event.metadata).lower())
 
     def test_only_admin_can_view_assignable_positions(self):
         self._as(self.deputy)
@@ -328,3 +399,91 @@ class MemberAccountManagementAPITests(TestCase):
         response = self.client.get("/api/iam/positions/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("CHAIR", [item["code"] for item in response.json()["results"]])
+
+    def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
+        self._as(self.admin)
+        deactivate = self.client.post(
+            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(deactivate.status_code, 200)
+
+        deputy_response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.deputy", "position_code": "DEPUTY_CHAIR"},
+            format="json",
+        )
+        self.assertEqual(deputy_response.status_code, 201)
+        self.assertEqual(deputy_response.json()["member"]["roles"], ["DEPUTY_ADMIN"])
+
+        admin_response = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "new.committee.admin", "position_code": "GOV_COORDINATOR"},
+            format="json",
+        )
+        self.assertEqual(admin_response.status_code, 403)
+        self.assertFalse(User.objects.filter(username="new.committee.admin").exists())
+
+    def test_platform_super_admin_can_fill_only_three_admin_positions(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
+        for username, position in [
+            ("committee.admin2", "GOV_COORDINATOR"),
+            ("committee.admin3", "DEPUTY_GOV_COORDINATOR"),
+        ]:
+            response = self.client.post(
+                "/api/iam/accounts/",
+                {"username": username, "position_code": position},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 201)
+        extra = self.client.post(
+            "/api/iam/accounts/",
+            {"username": "committee.admin4", "position_code": "CHAIR"},
+            format="json",
+        )
+        self.assertEqual(extra.status_code, 409)
+        self.assertFalse(User.objects.filter(username="committee.admin4").exists())
+
+    def test_admin_cannot_manage_another_admin_account(self):
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
+        self._as(self.admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)
+        second_admin.refresh_from_db()
+        self.assertTrue(second_admin.is_active)
+
+    def test_platform_super_admin_can_manage_admin_but_last_active_admin_is_protected(self):
+        super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-root-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self._as(super_admin)
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 409)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+        second_admin = User.objects.create_user(
+            username="committee.admin2",
+            password="Strong-admin-password-2026!",
+        )
+        self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
+        response = self.client.post(
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_active)
