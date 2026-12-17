@@ -3,6 +3,14 @@ from django.db import models
 from django.db.models import Q
 
 
+LEADERSHIP_POSITION_CODES = frozenset({
+    "CHAIR",
+    "DEPUTY_CHAIR",
+    "GOV_COORDINATOR",
+    "DEPUTY_GOV_COORDINATOR",
+})
+
+
 class OrganizationalPosition(models.Model):
     code = models.CharField(max_length=40, unique=True)
     name_ar = models.CharField(max_length=120)
@@ -25,6 +33,16 @@ class CommitteeMembership(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="committee_membership")
     position = models.ForeignKey(OrganizationalPosition, on_delete=models.PROTECT, related_name="memberships")
+    # A nullable unique slot enforces one active holder per leadership position.
+    # The slot is occupied only while both account and membership are active.
+    # MEMBER memberships keep this field NULL, so any number of members is allowed.
+    leadership_position_slot = models.OneToOneField(
+        OrganizationalPosition,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     joined_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -38,6 +56,24 @@ class CommitteeMembership(models.Model):
                 name="iam_membership_active_has_no_end_date",
             )
         ]
+
+    def save(self, *args, **kwargs):
+        position_code = None
+        if self.position_id:
+            position_code = OrganizationalPosition.objects.only("code").get(pk=self.position_id).code
+        account_is_active = self.user.is_active if self.user_id else False
+        if (
+            self.status == self.Status.ACTIVE
+            and account_is_active
+            and position_code in LEADERSHIP_POSITION_CODES
+        ):
+            self.leadership_position_slot_id = self.position_id
+        else:
+            self.leadership_position_slot_id = None
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = set(update_fields) | {"leadership_position_slot"}
+        return super().save(*args, **kwargs)
 
     @property
     def is_access_active(self):
