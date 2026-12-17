@@ -44,7 +44,9 @@ const words = {
     role_ADMIN: 'مسؤول اللجنة', role_DEPUTY_ADMIN: 'نائب مسؤول', role_MEMBER: 'عضو',
     position_CHAIR: 'رئيس اللجنة', position_DEPUTY_CHAIR: 'نائب رئيس اللجنة',
     position_GOV_COORDINATOR: 'منسق المحافظة', position_DEPUTY_GOV_COORDINATOR: 'نائب منسق المحافظة', position_MEMBER: 'عضو',
-    platform: 'Platform Super Admin', emptyPositions: 'لا توجد مناصب متاحة.',\n    changeRole: 'تغيير الدور', changingRole: 'جارٍ تغيير الدور...', roleSelection: 'الدور الجديد',\n    confirmRoleChange: 'هل تؤكد تغيير دور العضو؟', roleGrantWarning: 'سيتم إلغاء جميع الاستثناءات الفردية الفعّالة لهذا العضو مع الاحتفاظ بسجلها.',
+    platform: 'Platform Super Admin', emptyPositions: 'لا توجد مناصب متاحة.',
+    changeRole: 'تغيير الدور', changingRole: 'جارٍ تغيير الدور...', roleSelection: 'الدور الجديد',
+    confirmRoleChange: 'هل تؤكد تغيير دور العضو؟', roleGrantWarning: 'سيتم إلغاء جميع الاستثناءات الفردية الفعّالة لهذا العضو مع الاحتفاظ بسجلها.',
   },
   en: {
     title: 'Member & Access Management', subtitle: 'Manage Training & Development Committee accounts and access status.',
@@ -66,7 +68,9 @@ const words = {
     role_ADMIN: 'Committee Admin', role_DEPUTY_ADMIN: 'Deputy Admin', role_MEMBER: 'Member',
     position_CHAIR: 'Committee Chair', position_DEPUTY_CHAIR: 'Vice Chair',
     position_GOV_COORDINATOR: 'Province Coordinator', position_DEPUTY_GOV_COORDINATOR: 'Deputy Province Coordinator', position_MEMBER: 'Member',
-    platform: 'Platform Super Admin', emptyPositions: 'No positions available.',\n    changeRole: 'Change role', changingRole: 'Changing role...', roleSelection: 'New role',\n    confirmRoleChange: 'Confirm this member role change?', roleGrantWarning: 'All active individual permission exceptions for this member will be revoked, with their history retained.',
+    platform: 'Platform Super Admin', emptyPositions: 'No positions available.',
+    changeRole: 'Change role', changingRole: 'Changing role...', roleSelection: 'New role',
+    confirmRoleChange: 'Confirm this member role change?', roleGrantWarning: 'All active individual permission exceptions for this member will be revoked, with their history retained.',
   },
 }
 
@@ -100,7 +104,8 @@ export default function MemberManagement({ language }: { language: Language }) {
   const [newUsername, setNewUsername] = useState('')
   const [newPosition, setNewPosition] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
-  const [passwordCopied, setPasswordCopied] = useState(false)\n  const [roleDrafts, setRoleDrafts] = useState<Record<number, string>>({})
+  const [passwordCopied, setPasswordCopied] = useState(false)
+  const [roleDrafts, setRoleDrafts] = useState<Record<number, string>>({})
 
   const has = useCallback((code: string) => Boolean(access?.permissions.includes(code)), [access])
   const canView = has('iam.accounts.view')
@@ -220,9 +225,11 @@ export default function MemberManagement({ language }: { language: Language }) {
     if (!nextRole || nextRole === currentRole) return
     const confirmation = [
       t.confirmRoleChange,
-      `${roleName(currentRole)} → ${roleName(nextRole)}`,
+      `${t[`role_${currentRole}` as keyof typeof t] || currentRole} → ${t[`role_${nextRole}` as keyof typeof t] || nextRole}`,
       t.roleGrantWarning,
-    ].join('\\n\\n')
+    ].join('\
+\
+')
     if (!window.confirm(confirmation)) return
     setBusy(member.user_id)
     setError('')
