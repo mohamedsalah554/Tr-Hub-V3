@@ -18,7 +18,7 @@ class PermissionCatalogTests(SimpleTestCase):
 
     def test_admin_has_committee_administration_permissions(self):
         self.assertTrue(has_permission("iam.roles.assign", roles=[ADMIN]))
-        self.assertTrue(has_permission("foundation.security.manage", roles=[ADMIN]))
+        self.assertFalse(has_permission("foundation.security.manage", roles=[ADMIN]))
 
     def test_deputy_admin_can_manage_operational_projects(self):
         self.assertTrue(has_permission("planning.projects.manage", roles=[DEPUTY_ADMIN]))

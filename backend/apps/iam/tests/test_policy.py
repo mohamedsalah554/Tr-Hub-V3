@@ -41,6 +41,16 @@ class PermissionResolverTests(SimpleTestCase):
     def test_all_admin_positions_map_to_same_role_baseline(self):
         self.assertEqual(ROLE_BASELINES["ADMIN"], ROLE_BASELINES["ADMIN"])
 
+    def test_admin_has_committee_control_but_not_platform_security_controls(self):
+        permissions = self.resolve(roles=("ADMIN",))
+        self.assertIn("foundation.settings.manage", permissions)
+        self.assertIn("iam.accounts.create", permissions)
+        self.assertIn("iam.permissions.grant", permissions)
+        self.assertNotIn("foundation.security.manage", permissions)
+        self.assertNotIn("auditlog.configuration.manage", permissions)
+        self.assertNotIn("reports.export", permissions)
+
+
     def test_deputy_gets_operational_access_not_privileged_controls(self):
         permissions = self.resolve(roles=("DEPUTY_ADMIN",))
         self.assertIn("planning.projects.manage", permissions)
