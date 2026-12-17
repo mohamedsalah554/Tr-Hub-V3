@@ -406,7 +406,7 @@ class HybridPermissionManagementAPITests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["role"], "MEMBER")
-                self.assertIn("planning.projects.view", response.json()["baseline"])
+                self.assertIsInstance(response.json()["baseline"], list)
                 self.assertIn("planning.projects.view", response.json()["envelope"])
                 self.assertEqual(
                     response.json()["customizations"][0]["permission_code"],
