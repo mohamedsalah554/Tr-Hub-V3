@@ -6,7 +6,7 @@ Status: **Approved physical design v1.0; implementation is partial and evolving.
 
 - PostgreSQL is the system of record; Django owns authentication and authorization.
 - Keep the existing custom `accounts_user` table as the identity source. Do not create a second users table.
-- Keep platform Super Admin separate from committee roles. The existing `is_platform_super_admin` field and its conditional unique constraint remain the sole platform-admin indicator; do not duplicate this as an ordinary committee role.
+- Keep Platform Super Admin separate from committee roles and committee membership. The existing `is_platform_super_admin` field and its conditional unique constraint remain the sole platform-admin indicator; do not duplicate this as an ordinary committee role. Its authorization resolves to all catalog permissions except structurally prohibited actions such as `auditlog.records.delete`.
 - This deployment has one committee only. Therefore no committee/tenant table or committee_id foreign key is introduced in this phase.
 - Organizational position is a reference concept, separate from system roles.
 - Committee roles and permissions use normalized tables to support multiple roles and explicitly assigned member permissions.
@@ -70,12 +70,18 @@ The four leadership positions are distinct even where their technical system rol
 | ended_at | TIMESTAMPTZ | Nullable |
 | created_at / updated_at | TIMESTAMPTZ | Required |
 
-Constraints:
-- One current committee membership per user (unique user_id).
-- `ended_at` must be null for active membership; non-null for ended membership (exact lifecycle rule to be encoded as a check constraint).
-- Inactive/suspended membership denies all committee API access.
-- Historical membership should be retained; do not hard-delete it.
-- A user account can exist without a committee membership (required for the platform Super Admin).
+Verified current implementation:
+- `user_id` is a UNIQUE one-to-one relation; the current schema permits only one CommitteeMembership row per user.
+- Status values are `ACTIVE`, `INACTIVE`, and `SUSPENDED`.
+- The current check constraint requires `ended_at IS NULL` for `ACTIVE`, but permits either NULL or non-NULL `ended_at` for `INACTIVE` and `SUSPENDED`.
+- Inactive and suspended memberships deny committee API access.
+- The current one-to-one relation does not support multiple historical membership rows for the same account. Although `ended_at` exists, the current model does not by itself implement a complete historical-membership/rejoin lifecycle.
+
+Design alignment item — owner decision still required:
+- The exact distinction between temporary suspension, administrative deactivation, and permanently ended membership has not yet been finalized.
+- Whether a returning member reuses the existing membership or receives a new historical membership row remains unresolved. Do not introduce a new status, alter the one-to-one relation, or change lifecycle constraints until the project owner approves that specific lifecycle decision.
+
+A user account can exist without a committee membership (required for the platform Super Admin).
 
 ## 5. Committee roles
 
@@ -132,7 +138,7 @@ Constraints:
 | is_sensitive | BOOLEAN | Default false |
 | is_active | BOOLEAN | Default true |
 
-Permission code format: `<module>.<resource>.<action>`, for example `members.profile.view`, `members.account.manage`, `reports.export`. Exact catalog is maintained in a separately reviewed permission matrix.
+Permission code format: `<module>.<resource>.<action>`. Use only exact codes enumerated in the approved Permission Catalog v1.0, for example `members.profile.view_own`, `members.records.view`, and `reports.export`.
 
 ### `iam_rolepermission`
 
@@ -143,6 +149,8 @@ Permission code format: `<module>.<resource>.<action>`, for example `members.pro
 | permission_id | BIGINT | FK to iam_permission |
 
 Constraint: unique (`role_id`, `permission_id`).
+
+Current implementation note: the `RolePermission` model and unique constraint exist, but the effective authorization path currently derives committee role permissions from the static `ROLE_BASELINES` in `backend/apps/iam/policy.py`; it does not read `RolePermission` rows. Treat this table as reserved/future persistence until a separately approved dynamic role-permission design is implemented. Do not describe its presence as proof that database-backed role-permission assignment is active.
 
 ### `iam_membershippermissiongrant`
 
@@ -166,7 +174,7 @@ Constraints:
 - Explicit `DENY` overrides role-derived `ALLOW`.
 - `ALLOW` grants cannot override platform safety rules or endpoint-specific ownership constraints.
 - Grant/revoke operations require a reason and are audited.
-- Report export remains denied unless an explicit role permission or explicit member grant allows it.
+- General report export (`reports.export`) remains denied to committee accounts unless explicitly granted to an approved ADMIN account; Platform Super Admin receives it through its full-catalog authority.
 
 ## 7. Session revocation
 
@@ -225,10 +233,12 @@ Never write passwords, password hashes, raw session keys, CSRF tokens, or databa
 
 ## 11. Suggested initial seed catalog (provisional)
 
-Roles:
+Roles (committee roles only):
 - `ADMIN`
 - `DEPUTY_ADMIN`
 - `MEMBER`
+
+Platform Super Admin is not a seeded committee role; it is represented by `is_platform_super_admin` and receives full-catalog authority except structurally prohibited actions.
 
 Position codes:
 - `CHAIR`
@@ -254,12 +264,15 @@ The checklist below records design approval, not production deployment or comple
 
 - [x] Approve extending `accounts_user` with `session_version`.
 - [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
-- [x] Approve one membership per user for this single-committee deployment.
+- [x] Approve one current committee membership per user in the current single-committee implementation.
 - [x] Approve the five organizational position reference values.
 - [x] Approve the three committee roles and separation from platform Super Admin.
 - [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
 - [x] Approve global session revocation via `session_version`.
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
+- [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
+- [ ] Finalize membership end/suspension/reactivation and historical rejoin semantics before changing the current one-to-one membership model.
+- [ ] Decide whether/when `RolePermission` becomes an active source of effective role permissions; current authorization uses static role baselines.
 
 **Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
