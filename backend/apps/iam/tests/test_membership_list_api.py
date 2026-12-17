@@ -1,8 +1,11 @@
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.iam.models import CommitteeMembership, MembershipRole, OrganizationalPosition, Role, RolePermission
+from apps.iam.models import (
+    CommitteeMembership, MembershipRole, OrganizationalPosition, Permission, Role, RolePermission,
+)
 
 
 class MembershipListAPITests(TestCase):
@@ -13,7 +16,7 @@ class MembershipListAPITests(TestCase):
         self.member = self._create_member("iam.member", "MEMBER", "MEMBER")
         self.ended = self._create_member("iam.ended", "MEMBER", "MEMBER")
         self.ended.status = CommitteeMembership.Status.INACTIVE
-        self.ended.ended_at = self.ended.joined_at
+        self.ended.ended_at = timezone.now()
         self.ended.end_reason = "RESIGNATION"
         self.ended.save(update_fields=["status", "ended_at", "end_reason", "updated_at"])
 
@@ -91,7 +94,7 @@ class MembershipListAPITests(TestCase):
     def test_accounts_and_memberships_read_permissions_are_independent(self):
         # ADMIN retains account-list access while an explicit role DENY removes membership-list access.
         admin_role = Role.objects.get(code="ADMIN")
-        memberships_permission = __import__("apps.iam.models", fromlist=["Permission"]).Permission.objects.get(
+        memberships_permission = Permission.objects.get(
             code="iam.memberships.view"
         )
         RolePermission.objects.create(
