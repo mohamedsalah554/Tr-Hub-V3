@@ -53,14 +53,16 @@ class IamModelTests(TestCase):
                     position=self.position,
                 )
 
-    def test_multiple_distinct_roles_can_be_assigned(self):
+    def test_only_one_active_role_can_be_assigned_to_membership(self):
         admin_role, _ = Role.objects.get_or_create(
             code="ADMIN",
             defaults={"name_ar": "مسؤول", "name_en": "Admin"},
         )
         MembershipRole.objects.create(membership=self.membership, role=self.role)
-        MembershipRole.objects.create(membership=self.membership, role=admin_role)
-        self.assertEqual(self.membership.role_assignments.filter(revoked_at__isnull=True).count(), 2)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                MembershipRole.objects.create(membership=self.membership, role=admin_role)
+        self.assertEqual(self.membership.role_assignments.filter(revoked_at__isnull=True).count(), 1)
 
     def test_duplicate_active_role_assignment_is_rejected(self):
         MembershipRole.objects.create(membership=self.membership, role=self.role)
@@ -80,7 +82,7 @@ class IamModelTests(TestCase):
         self.assertEqual(self.membership.role_assignments.count(), 2)
 
     def test_role_permission_pair_is_unique(self):
-        RolePermission.objects.create(role=self.role, permission=self.permission)
+        RolePermission.objects.create(role=self.role, permission=self.permission, reason="Approved test customization")
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 RolePermission.objects.create(role=self.role, permission=self.permission)
