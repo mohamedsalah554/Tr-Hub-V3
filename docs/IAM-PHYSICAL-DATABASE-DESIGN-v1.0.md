@@ -81,7 +81,7 @@ Verified current implementation:
 - Status values are `ACTIVE`, `INACTIVE`, and `SUSPENDED`.
 - The current check constraint requires `ended_at IS NULL` for `ACTIVE`, but permits either NULL or non-NULL `ended_at` for `INACTIVE` and `SUSPENDED`.
 - Inactive and suspended memberships deny committee API access.
-- The current one-to-one relation does not support multiple historical membership rows for the same account. Although `ended_at` exists, the current model does not by itself implement a complete historical-membership/rejoin lifecycle.
+- The one-to-one relation is intentional under the clarified product decision; multiple historical membership rows and a separate rejoin flow are out of scope.
 
 Approved behavior after owner clarification (2026-12-17):
 - Keep the existing UNIQUE one-to-one user relation and one CommitteeMembership row per account.
@@ -289,7 +289,7 @@ The checklist below records design approval, not production deployment or comple
 | Area | Verified in merged source | Remaining verification / work |
 |---|---|---|
 | Custom user fields | `session_version` (positive integer) and `must_change_password` are present; email field is removed. | Verify production migration state independently; verify complete session-version enforcement and forced-change restrictions end to end. |
-| Membership | One-to-one user relation, status, position, and membership lifecycle fields are modeled. | Verify all lifecycle transitions, integrity constraints, and production schema state. |
+| Membership | One-to-one user relation and existing status behavior are retained; structured end-detail fields and constraints are being added. | Verify reason validation, end metadata persistence, audit rollback, migration consistency, and reactivation clearing behavior. |
 | Leadership seats | Nullable unique leadership-position slot is modeled for the four leadership positions; ordinary members do not occupy a slot. | Verify backfill/migration behavior and concurrency handling in the deployed database. |
 | Roles and permissions | Role, membership-role, permission, role-permission, and member-specific grant models are present. | Verify full permission catalog, authorization semantics, expiry handling, and all required indexes/constraints. |
 | Audit integration | Append-only AuditEvent model and service foundations are merged. | Verify complete event coverage, transactional behavior, and operational review requirements. |
