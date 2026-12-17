@@ -101,4 +101,29 @@ class Migration(migrations.Migration):
                 name="iam_inactive_membership_end_details_required",
             ),
         ),
+        migrations.AddConstraint(
+            model_name="committeemembership",
+            constraint=models.CheckConstraint(
+                condition=Q(end_reason__isnull=True)
+                | Q(
+                    end_reason__in=[
+                        "RESIGNATION",
+                        "TERM_END",
+                        "ADMINISTRATIVE_DECISION",
+                        "REMOVAL",
+                        "VOLUNTARY_WITHDRAWAL",
+                        "INACTIVITY",
+                        "OTHER",
+                    ]
+                ),
+                name="iam_membership_end_reason_valid",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="committeemembership",
+            constraint=models.CheckConstraint(
+                condition=~Q(end_reason="OTHER") | ~Q(end_notes=""),
+                name="iam_membership_other_end_reason_notes_required",
+            ),
+        ),
     ]
