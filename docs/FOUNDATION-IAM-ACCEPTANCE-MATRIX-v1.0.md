@@ -29,9 +29,9 @@ CI evidence at this baseline: post-merge Main workflow run [#50031589071](https:
 | Committee account creation/bootstrap | Implemented and API-tested | Pass for current behavior |
 | Account activate/deactivate/reset/revoke actions | Implemented; meaningful API/security tests exist | Partial pass; complete action/permission matrix |
 | Role assignment and revocation management | `POST /api/iam/accounts/{id}/change-role/` replaces the active role, revokes prior individual grants, and audits the transition; Members Management UI exposes role change | Backend/API and current UI implemented; full role-by-role acceptance remains |
-| Role customization management | GET/PUT/DELETE role-permission APIs enforce envelopes and manager boundaries; changes are audited | Backend/API implemented; dedicated management UI remains open |
-| Individual permission grant/revoke management | GET/POST/DELETE membership-grant APIs enforce scope, reason, envelope, expiry validation, and audit events | Backend/API implemented; dedicated management UI remains open |
-| Permission catalog read APIs | Role customization GET exposes baseline, envelope, and current customizations; membership grant GET exposes that member's grants; no standalone full permission-catalog endpoint exists | Partial; decide whether a dedicated catalog endpoint is required for the UI |
+| Role customization management | GET/PUT/DELETE role-permission APIs enforce envelopes and manager boundaries; changes are audited | Backend/API and dedicated management UI implemented (PR #38); final review adds explicit GET authorization coverage |
+| Individual permission grant/revoke management | GET/POST/DELETE membership-grant APIs enforce scope, reason, envelope, expiry validation, and audit events | Backend/API and dedicated management UI implemented (PR #38); final review covers inactive-membership history and revocation |
+| Permission catalog read APIs | Role customization GET exposes baseline, envelope, and current customizations; membership grant GET exposes that member's grants; no standalone full permission-catalog endpoint exists | Sufficient for the approved role-customization and grant-management UI; no separate full-catalog endpoint is currently required |
 | Membership end details | Structured end fields, reason validation, API/UI capture, audit metadata, and migration are merged in PR #34 | Implemented in source and covered by CI; production migration status is unverified and not authorized |
 | Foundation configuration | Environment/settings and public status endpoint exist; no protected settings management API found | Partial |
 | Audit Log | Append-only model, scoped read API, and tests exist | Partial pass; expand invariants and access matrix |
@@ -51,10 +51,10 @@ CI evidence at this baseline: post-merge Main workflow run [#50031589071](https:
 | `POST /api/iam/accounts/{id}/reset-password/` | `iam.passwords.reset` | Account API and password lifecycle tests | Add unauthorized role matrix, target inactive account, and audit failure rollback |
 | `POST /api/iam/accounts/{id}/revoke-sessions/` | `iam.sessions.revoke_all` | Account API and password lifecycle tests | Add role matrix and verify all active sessions are rejected |
 | `POST /api/iam/accounts/{id}/change-role/` | `iam.roles.assign`; replaces the active role, revokes active individual grants, and audits atomically | `test_member_account_api.py` | Complete role/position matrix and UI acceptance |
-| `GET/PUT/DELETE /api/iam/roles/{role}/permissions/` | `iam.roles.view` for read; controlled manager checks for write/delete | `test_policy_management_api.py` | Add dedicated UI and read/list response tests |
-| `GET/POST /api/iam/memberships/{id}/permission-grants/` and `DELETE .../{grant_id}/` | `iam.permissions.view` for read; `iam.permissions.grant` plus target restrictions for write/delete | `test_policy_management_api.py` | Add dedicated UI and read/list response tests |
+| `GET/PUT/DELETE /api/iam/roles/{role}/permissions/` | `iam.roles.view` for read; controlled manager checks for write/delete | `test_policy_management_api.py` | UI merged in PR #38; final review adds explicit Admin/Deputy/Platform Super Admin read and Member-denial tests |
+| `GET/POST /api/iam/memberships/{id}/permission-grants/` and `DELETE .../{grant_id}/` | `iam.permissions.view` for read; `iam.permissions.grant` plus target restrictions for write/delete | `test_policy_management_api.py` | UI merged in PR #38; final review adds inactive-membership history-read and existing-grant revoke tests |
 | `POST /api/iam/committee-admin/bootstrap/` | Platform Super Admin only | `test_bootstrap_api.py`, command tests | Verify bootstrap one-time behavior under concurrent requests |
-| `GET /api/auditlog/events/` | Full audit or limited operational events based on effective permissions | `auditlog/test_api.py` | Expand filters, malformed pagination, inactive principals, and immutable-write tests |
+| `GET /api/auditlog/events/` | Full audit or limited operational events based on effective permissions | `auditlog/test_api.py` | Existing access/filter/pagination and append-only tests retained; final review adds explicit queryset `bulk_update` immutability coverage |
 | `GET /api/foundation/status/` | Public, non-sensitive application metadata | `foundation/tests.py` | Confirm intended public exposure; add response schema regression test |
 | `POST /api/accounts/login/`, `/change-password/`, `/logout/`; `GET /me/` | Session authentication and self-service security flow | Accounts authentication/password tests | Add CSRF, throttling, inactive-account, session fixation, and logout revocation assertions |
 
@@ -150,7 +150,7 @@ The matrix describes the approved role model and the current implementation inte
 - Admin and Platform Super Admin see full events and security telemetry.
 - Operational readers do not receive IP address, user agent, or request ID.
 - Pagination is bounded; malformed values return controlled 400 responses.
-- Event rows cannot be updated or deleted through model instance, queryset, or bulk operations.
+- Event rows cannot be updated or deleted through model instance, queryset, `bulk_update`, or raw SQL database-trigger paths.
 - Sensitive credentials and temporary passwords never enter event metadata.
 
 ## 6. Foundation acceptance matrix
@@ -174,17 +174,17 @@ The matrix describes the approved role model and the current implementation inte
 1. **Membership end details — implemented in PR #34:** the existing one-to-one membership and activate/deactivate behavior remain; structured end fields, validation, API/UI capture, audit metadata, and migration are merged. Production migration state remains unverified.
 2. **Hybrid role-permission model — implemented in PR #32:** the resolver applies code-defined baselines/envelopes and database-backed role customizations, with membership grants and approved precedence. APIs and backend tests are merged.
 3. **Position list authorization — implemented:** `GET /api/iam/positions/` requires `iam.positions.view`; account creation and position assignment continue to require `iam.positions.assign`. Deputy Admin has read-only visibility; Member does not.
-4. **IAM frontend — open:** role-customization and individual-grant management screens are not yet implemented. Existing account and role-change UI remains available.
-5. **Acceptance testing — open:** complete role-by-role API coverage, list/read endpoint coverage, security rollback cases, and responsive/RTL/LTR UI acceptance before declaring Foundation & IAM closed.
+4. **IAM frontend — implemented:** dedicated role-customization and individual-grant management screens are merged in PR #38 and use the existing server-authoritative APIs. Production build is verified in CI; a separate React component-test framework is not currently configured.
+5. **IAM final review — backend coverage expanded:** explicit role-customization read authorization, inactive-membership grant history/revocation, and audit `bulk_update` immutability tests are included in this review. The remaining responsive/RTL/LTR/theme/accessibility UI checks and Foundation settings APIs remain separate Foundation/UI acceptance work; they are not represented as completed by this IAM review.
 
 ## 8. Recommended implementation order
 
-1. Resolve the documented position-list read-versus-assign permission decision before changing runtime authorization.
-2. Add remaining role-by-role API tests for account actions and hybrid permission management, including failure/rollback and session revocation.
-3. Build the role-customization and individual-grant management UI against the existing APIs.
+1. Position-list read-versus-assign behavior is implemented and covered; preserve the separate `iam.positions.view` and `iam.positions.assign` permissions.
+2. Continue account-action role/rollback/session test expansion as part of the account-lifecycle acceptance work; this IAM review adds the identified hybrid-policy read and inactive-history cases.
+3. Role-customization and individual-grant management UI is implemented in PR #38; retain backend authorization as the authority.
 4. Complete Foundation settings/reference/security APIs only after their product scope is approved.
 5. Add a frontend test strategy and complete RTL/LTR, theme, responsive, keyboard, and accessibility acceptance.
-6. Run full CI and record an explicit acceptance decision; do not label Foundation & IAM accepted before all blocking items are closed.
+6. Run full CI for this review branch and record the IAM implementation/test status separately from the still-open Foundation and cross-module acceptance items.
 
 ## 9. Scope and safety boundary
 

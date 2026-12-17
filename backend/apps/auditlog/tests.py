@@ -62,3 +62,12 @@ class AuditEventTests(TestCase):
                         "UPDATE auditlog_auditevent SET event_code = %s WHERE id = %s",
                         ["tampered.event", event.pk],
                     )
+
+
+    def test_bulk_update_is_rejected_for_audit_events(self):
+        event = record_event(event_code="iam.account.bulk_update_guard", actor=self.actor)
+        event.event_code = "tampered.bulk_update"
+        with self.assertRaises(RuntimeError):
+            AuditEvent.objects.bulk_update([event], ["event_code"])
+        event.refresh_from_db()
+        self.assertEqual(event.event_code, "iam.account.bulk_update_guard")
