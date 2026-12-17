@@ -63,9 +63,10 @@ The four leadership positions are distinct even where their technical system rol
 | Column | Type | Rules |
 |---|---|---|
 | id | BIGINT | Primary key |
-| user_id | BIGINT | Required FK to accounts_user; UNIQUE |
+| user_id | BIGINT | Required FK to accounts_user; indexed, not globally unique |
+| current-membership key | — | Partial unique constraint/index ensuring at most one current membership per user; historical ended rows remain permitted |
 | position_id | BIGINT | Required FK to iam_organizationalposition |
-| status | VARCHAR(16) | `ACTIVE`, `INACTIVE`, `SUSPENDED` |
+| status | VARCHAR(16) | `PENDING`, `ACTIVE`, `SUSPENDED`, `INACTIVE` |
 | joined_at | TIMESTAMPTZ | Nullable |
 | ended_at | TIMESTAMPTZ | Nullable |
 | created_at / updated_at | TIMESTAMPTZ | Required |
@@ -77,9 +78,18 @@ Verified current implementation:
 - Inactive and suspended memberships deny committee API access.
 - The current one-to-one relation does not support multiple historical membership rows for the same account. Although `ended_at` exists, the current model does not by itself implement a complete historical-membership/rejoin lifecycle.
 
-Design alignment item — owner decision still required:
-- The exact distinction between temporary suspension, administrative deactivation, and permanently ended membership has not yet been finalized.
-- Whether a returning member reuses the existing membership or receives a new historical membership row remains unresolved. Do not introduce a new status, alter the one-to-one relation, or change lifecycle constraints until the project owner approves that specific lifecycle decision.
+Approved lifecycle alignment (project-owner decision, 2026-12-17):
+- A user may have multiple historical membership rows but at most one current membership. user_id must therefore not be globally unique; enforce a partial unique constraint for current memberships using the agreed definition of current states.
+- Status values are PENDING, ACTIVE, SUSPENDED, and INACTIVE. INACTIVE is terminal; rejoining creates a new membership row linked to the same user.
+- Allowed transitions are PENDING → ACTIVE, PENDING → INACTIVE, ACTIVE → SUSPENDED, ACTIVE → INACTIVE, SUSPENDED → ACTIVE, and SUSPENDED → INACTIVE.
+- Add a separate suspension-history structure supporting repeated cycles, start/reason/expected-return/issuer and actual-resumption/approver data.
+- End history must retain end date, multi-valued reason, optional decision number, approving authority, notes, actor, and timestamp.
+- MembershipRole and MembershipPermissionGrant remain attached to the specific membership row. A new membership does not inherit prior assignments. Resuming the same suspended row restores its previous assignments unless an authorized change was made during suspension.
+- Suspension/end releases leadership-seat occupancy. A seat already held by another person is not reclaimed automatically.
+- PENDING → INACTIVE is the approved path for a pending membership that is not proceeding.
+- Tasks/projects follow the approved manual-reassignment and audit rules in the Logical Design and Decisions Baseline.
+
+These are approved target-design requirements, not evidence of implementation or production schema state.
 
 A user account can exist without a committee membership (required for the platform Super Admin).
 
@@ -264,7 +274,9 @@ The checklist below records design approval, not production deployment or comple
 
 - [x] Approve extending `accounts_user` with `session_version`.
 - [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
-- [x] Approve one current committee membership per user in the current single-committee implementation.
+- [x] Approve historical membership rows with at most one current membership per user.
+- [x] Approve PENDING, ACTIVE, SUSPENDED, and terminal INACTIVE states and the explicit transition matrix.
+- [x] Approve repeated suspension/resumption history, multi-reason membership ending, manual audited task reassignment, and fresh role/position assignment on rejoining.
 - [x] Approve the five organizational position reference values.
 - [x] Approve the three committee roles and separation from platform Super Admin.
 - [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
@@ -272,7 +284,7 @@ The checklist below records design approval, not production deployment or comple
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 - [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
-- [ ] Finalize membership end/suspension/reactivation and historical rejoin semantics before changing the current one-to-one membership model.
+- [ ] Implement the approved membership-history schema, constraints, lifecycle services/APIs, session revocation, audit events, and tests after separate implementation/database approval.
 - [ ] Decide whether/when `RolePermission` becomes an active source of effective role permissions; current authorization uses static role baselines.
 
 **Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
