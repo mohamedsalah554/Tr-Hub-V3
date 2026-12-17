@@ -45,7 +45,7 @@ CI evidence at this baseline: post-merge Main workflow run [#50031589071](https:
 | `GET /api/iam/access/me/` | Authenticated user receives own effective access context resolved server-side, including hybrid role customizations and individual grants | `test_current_access_api.py`, `test_policy.py` | Expand end-to-end cases for inactive account/membership and all permission sources |
 | `GET /api/iam/accounts/` | `iam.accounts.view` | `test_member_account_api.py` | Verify all role combinations and inactive memberships |
 | `POST /api/iam/accounts/` | `iam.accounts.create` plus `iam.positions.assign`; role derives from position | `test_member_account_api.py` | Add a complete matrix for Admin, Deputy, Member, Super Admin and all position codes |
-| `GET /api/iam/positions/` | Currently requires `iam.positions.assign` | `test_member_account_api.py` | Open issue: `assign` is a write capability used for a read/list endpoint. A separate `iam.positions.view` would allow read-only access, but it has not been approved or added. |
+| `GET /api/iam/positions/` | `iam.positions.view` | `test_member_account_api.py` | Read-only list access is separate from `iam.positions.assign`; Deputy can view but cannot create accounts or assign positions. |
 | `POST /api/iam/accounts/{id}/activate/` | `iam.accounts.activate` | Account API / leadership tests | Add explicit role-by-role API cases, seat collision, and audit failure rollback |
 | `POST /api/iam/accounts/{id}/deactivate/` | `iam.accounts.deactivate`; requires `end_reason`, accepts optional decision/approver/authority/notes | Account API tests | Validate reason catalog, require notes for OTHER, persist actor/time, and audit all end details atomically |
 | `POST /api/iam/accounts/{id}/reset-password/` | `iam.passwords.reset` | Account API and password lifecycle tests | Add unauthorized role matrix, target inactive account, and audit failure rollback |
@@ -75,7 +75,8 @@ Status meanings:
 | `iam.accounts.deactivate` | Account action route; last-admin protection | API-enforced; expand matrix |
 | `iam.memberships.view` | Catalog entry; account list includes membership data | No dedicated membership API |
 | `iam.memberships.manage` | Catalog entry only | No API yet; lifecycle decision needed |
-| `iam.positions.assign` | Used by account creation and the positions list endpoint | API-enforced; list/read semantics remain an open mismatch |
+| `iam.positions.view` | Positions list endpoint; read-only access | API-enforced; separate from assignment |
+| `iam.positions.assign` | Account creation and organizational-position assignment | API-enforced; write authority only |
 | `iam.roles.view` | Role customization GET endpoint returns baseline, envelope, and saved customizations | API-enforced |
 | `iam.roles.assign` | Role-change endpoint and role customization write/delete APIs enforce this authority with target-role restrictions | API-enforced; complete role matrix remains |
 | `iam.permissions.view` | Membership grant GET endpoint | API-enforced |
@@ -172,7 +173,7 @@ The matrix describes the approved role model and the current implementation inte
 
 1. **Membership end details — implemented in PR #34:** the existing one-to-one membership and activate/deactivate behavior remain; structured end fields, validation, API/UI capture, audit metadata, and migration are merged. Production migration state remains unverified.
 2. **Hybrid role-permission model — implemented in PR #32:** the resolver applies code-defined baselines/envelopes and database-backed role customizations, with membership grants and approved precedence. APIs and backend tests are merged.
-3. **Position list authorization — open:** `GET /api/iam/positions/` currently requires `iam.positions.assign`. A read-only `iam.positions.view` permission is a possible design improvement, but no new permission or runtime change is authorized by this documentation update.
+3. **Position list authorization — implemented:** `GET /api/iam/positions/` requires `iam.positions.view`; account creation and position assignment continue to require `iam.positions.assign`. Deputy Admin has read-only visibility; Member does not.
 4. **IAM frontend — open:** role-customization and individual-grant management screens are not yet implemented. Existing account and role-change UI remains available.
 5. **Acceptance testing — open:** complete role-by-role API coverage, list/read endpoint coverage, security rollback cases, and responsive/RTL/LTR UI acceptance before declaring Foundation & IAM closed.
 
