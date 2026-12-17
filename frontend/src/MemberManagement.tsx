@@ -45,6 +45,8 @@ const words = {
     position_CHAIR: 'رئيس اللجنة', position_DEPUTY_CHAIR: 'نائب رئيس اللجنة',
     position_GOV_COORDINATOR: 'منسق المحافظة', position_DEPUTY_GOV_COORDINATOR: 'نائب منسق المحافظة', position_MEMBER: 'عضو',
     platform: 'Platform Super Admin', emptyPositions: 'لا توجد مناصب متاحة.',
+    changeRole: 'تغيير الدور', changingRole: 'جارٍ تغيير الدور...', roleSelection: 'الدور الجديد',
+    confirmRoleChange: 'هل تؤكد تغيير دور العضو؟', roleGrantWarning: 'سيتم إلغاء جميع الاستثناءات الفردية الفعّالة لهذا العضو مع الاحتفاظ بسجلها.',
   },
   en: {
     title: 'Member & Access Management', subtitle: 'Manage Training & Development Committee accounts and access status.',
@@ -67,6 +69,8 @@ const words = {
     position_CHAIR: 'Committee Chair', position_DEPUTY_CHAIR: 'Vice Chair',
     position_GOV_COORDINATOR: 'Province Coordinator', position_DEPUTY_GOV_COORDINATOR: 'Deputy Province Coordinator', position_MEMBER: 'Member',
     platform: 'Platform Super Admin', emptyPositions: 'No positions available.',
+    changeRole: 'Change role', changingRole: 'Changing role...', roleSelection: 'New role',
+    confirmRoleChange: 'Confirm this member role change?', roleGrantWarning: 'All active individual permission exceptions for this member will be revoked, with their history retained.',
   },
 }
 
@@ -101,6 +105,7 @@ export default function MemberManagement({ language }: { language: Language }) {
   const [newPosition, setNewPosition] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [passwordCopied, setPasswordCopied] = useState(false)
+  const [roleDrafts, setRoleDrafts] = useState<Record<number, string>>({})
 
   const has = useCallback((code: string) => Boolean(access?.permissions.includes(code)), [access])
   const canView = has('iam.accounts.view')
@@ -128,6 +133,7 @@ export default function MemberManagement({ language }: { language: Language }) {
       if (!responses[0].ok) throw await responseError(responses[0], t.loadError)
       const list = await responses[0].json() as { results: Member[] }
       setMembers(list.results)
+      setRoleDrafts(Object.fromEntries(list.results.map(member => [member.user_id, member.roles[0] ?? ''])))
       if (responses[1] && !responses[1].ok) throw await responseError(responses[1], t.loadError)
       if (responses[1]) {
         const data = await responses[1].json() as { results: Position[] }
@@ -206,6 +212,38 @@ export default function MemberManagement({ language }: { language: Language }) {
         setPasswordCopied(false)
       }
       await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.actionError)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+
+  const changeRole = async (member: Member) => {
+    const nextRole = roleDrafts[member.user_id] ?? member.roles[0] ?? ''
+    const currentRole = member.roles[0] ?? ''
+    if (!nextRole || nextRole === currentRole) return
+    const confirmation = [
+      t.confirmRoleChange,
+      `${t[`role_${currentRole}` as keyof typeof t] || currentRole} → ${t[`role_${nextRole}` as keyof typeof t] || nextRole}`,
+      t.roleGrantWarning,
+    ].join(' | ')
+    if (!window.confirm(confirmation)) return
+    setBusy(member.user_id)
+    setError('')
+    setTemporaryPassword('')
+    setPasswordCopied(false)
+    try {
+      const token = await csrf()
+      const response = await fetch(`/api/iam/accounts/${member.user_id}/change-role/`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
+        body: JSON.stringify({ role_code: nextRole }),
+      })
+      if (!response.ok) throw await responseError(response, t.actionError)
+      await load()
+      setRoleDrafts(current => ({ ...current, [member.user_id]: nextRole }))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.actionError)
     } finally {
@@ -295,6 +333,21 @@ export default function MemberManagement({ language }: { language: Language }) {
                 {!protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
                 {!protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
                 {!protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
+                {has('iam.roles.assign') && member.membership_status !== 'INACTIVE' && !isSelf && (!member.roles.includes('ADMIN') || access?.is_platform_super_admin) && <div className="mm-role-change">
+                  <select
+                    aria-label={t.roleSelection}
+                    value={roleDrafts[member.user_id] ?? member.roles[0] ?? ''}
+                    onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))}
+                    disabled={isBusy}
+                  >
+                    {['MEMBER', 'DEPUTY_ADMIN', ...(access?.is_platform_super_admin ? ['ADMIN'] : [])].map(role => <option key={role} value={role}>{roleName(role)}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void changeRole(member)}
+                    disabled={isBusy || !member.roles[0] || (roleDrafts[member.user_id] ?? member.roles[0]) === member.roles[0]}
+                  >{isBusy ? t.changingRole : t.changeRole}</button>
+                </div>}
                 {isBusy && <span className="mm-busy">…</span>}
               </div></td>
             </tr>

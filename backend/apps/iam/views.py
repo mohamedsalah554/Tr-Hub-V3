@@ -16,6 +16,7 @@ from apps.iam.api_permissions import HasIAMPermission
 from apps.iam.authorization import has_iam_permission
 from apps.iam.models import (
     CommitteeMembership,
+    MembershipPermissionGrant,
     MembershipRole,
     OrganizationalPosition,
     Role,
@@ -395,6 +396,178 @@ class MemberAccountActionView(APIView):
                     "session_version": locked_user.session_version,
                 }
             )
+
+
+class MemberRoleChangeView(APIView):
+    permission_classes = [IsAuthenticated, HasIAMPermission]
+    required_permission = "iam.roles.assign"
+
+    def post(self, request, user_id):
+        role_code = request.data.get("role_code")
+        if not isinstance(role_code, str):
+            return Response({"detail": "role_code is required."}, status=400)
+        role_code = role_code.strip().upper()
+        if role_code not in POSITION_ROLE_MAP.values():
+            return Response({"detail": "Unknown committee role."}, status=400)
+
+        if user_id == request.user.pk and not request.user.is_platform_super_admin:
+            return Response({"detail": "You cannot change your own committee role."}, status=403)
+
+        try:
+            with transaction.atomic():
+                membership = (
+                    CommitteeMembership.objects.select_for_update()
+                    .select_related("user", "position")
+                    .get(user_id=user_id)
+                )
+                if membership.user.is_platform_super_admin:
+                    return Response(
+                        {"detail": "Platform Super Admin is outside committee role assignment."},
+                        status=404,
+                    )
+                if membership.status == CommitteeMembership.Status.INACTIVE:
+                    return Response(
+                        {"detail": "An inactive membership cannot receive a role change."},
+                        status=409,
+                    )
+
+                active_assignments = list(
+                    MembershipRole.objects.select_for_update()
+                    .select_related("role")
+                    .filter(membership=membership, revoked_at__isnull=True)
+                    .order_by("pk")
+                )
+                if len(active_assignments) != 1:
+                    return Response(
+                        {"detail": "The membership must have exactly one active role before it can be changed."},
+                        status=409,
+                    )
+
+                current_assignment = active_assignments[0]
+                old_role_code = current_assignment.role.code
+                if old_role_code == "ADMIN" and not request.user.is_platform_super_admin:
+                    return Response(
+                        {"detail": "Only Platform Super Admin can change an ADMIN membership role."},
+                        status=403,
+                    )
+                if role_code == "ADMIN" and not request.user.is_platform_super_admin:
+                    return Response(
+                        {"detail": "Only Platform Super Admin can assign the ADMIN role."},
+                        status=403,
+                    )
+                if old_role_code == role_code:
+                    return Response(
+                        {"detail": "The member already has this role."},
+                        status=400,
+                    )
+
+                role = Role.objects.filter(code=role_code, is_active=True).first()
+                if role is None:
+                    return Response({"detail": "The selected role is unavailable."}, status=400)
+
+                if role_code == "ADMIN":
+                    if membership.status != CommitteeMembership.Status.ACTIVE:
+                        return Response(
+                            {"detail": "Only an active membership can be assigned the ADMIN role."},
+                            status=409,
+                        )
+                    if not lock_admin_position_rows():
+                        return Response(
+                            {"detail": "The three ADMIN positions are not fully configured."},
+                            status=409,
+                        )
+                    active_admin_count = (
+                        CommitteeMembership.objects.filter(
+                            status=CommitteeMembership.Status.ACTIVE,
+                            user__is_active=True,
+                            role_assignments__revoked_at__isnull=True,
+                            role_assignments__role__code="ADMIN",
+                            role_assignments__role__is_active=True,
+                        )
+                        .exclude(pk=membership.pk)
+                        .distinct()
+                        .count()
+                    )
+                    if active_admin_count >= len(ADMIN_POSITION_CODES):
+                        return Response(
+                            {"detail": "All three ADMIN positions are already occupied."},
+                            status=409,
+                        )
+
+                now = timezone.now()
+                current_assignment.revoked_at = now
+                current_assignment.revoked_by = request.user
+                current_assignment.save(update_fields=["revoked_at", "revoked_by"])
+
+                new_assignment = MembershipRole.objects.create(
+                    membership=membership,
+                    role=role,
+                    assigned_by=request.user,
+                )
+
+                active_grants = list(
+                    MembershipPermissionGrant.objects.select_for_update()
+                    .select_related("permission")
+                    .filter(membership=membership, revoked_at__isnull=True)
+                    .order_by("pk")
+                )
+                revoked_permissions = []
+                for grant in active_grants:
+                    grant.revoked_at = now
+                    grant.revoked_by = request.user
+                    grant.save(update_fields=["revoked_at", "revoked_by"])
+                    revoked_permissions.append(grant.permission.code)
+                    record_event(
+                        event_code="iam.permission_grant.revoked",
+                        actor=request.user,
+                        target_type="membership_permission_grant",
+                        target_id=grant.pk,
+                        request=request,
+                        metadata={
+                            "membership_id": membership.pk,
+                            "username": membership.user.username,
+                            "permission_code": grant.permission.code,
+                            "old_effect": grant.effect,
+                            "reason": grant.reason,
+                            "revocation_reason": "role_changed",
+                            "old_role_code": old_role_code,
+                            "new_role_code": role_code,
+                        },
+                    )
+
+                record_event(
+                    event_code="iam.membership.role_changed",
+                    actor=request.user,
+                    target_type="committee_membership",
+                    target_id=membership.pk,
+                    request=request,
+                    metadata={
+                        "user_id": membership.user_id,
+                        "username": membership.user.username,
+                        "old_role_code": old_role_code,
+                        "new_role_code": role_code,
+                        "revoked_individual_grants_count": len(revoked_permissions),
+                        "revoked_permission_codes": revoked_permissions,
+                        "position_code": membership.position.code,
+                    },
+                )
+
+        except CommitteeMembership.DoesNotExist:
+            return Response({"detail": "Committee member not found."}, status=404)
+        except IntegrityError:
+            return Response(
+                {"detail": "The role change conflicts with an existing assignment."},
+                status=409,
+            )
+
+        membership.refresh_from_db()
+        return Response({
+            "member": serialize_membership(membership),
+            "previous_role": old_role_code,
+            "current_role": role_code,
+            "revoked_individual_grants_count": len(revoked_permissions),
+            "assignment_id": new_assignment.pk,
+        })
 
 
 class OrganizationalPositionsView(APIView):

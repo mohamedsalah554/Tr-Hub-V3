@@ -11,6 +11,7 @@ from apps.iam.policy_views import (
 from apps.iam.views import (
     MemberAccountActionView,
     MemberAccountsView,
+    MemberRoleChangeView,
     OrganizationalPositionsView,
 )
 
@@ -18,6 +19,7 @@ urlpatterns = [
     path("committee-admin/bootstrap/", FirstCommitteeAdminBootstrapView.as_view(), name="committee-admin-bootstrap"),
     path("access/me/", CurrentIAMAccessView.as_view(), name="current-iam-access"),
     path("accounts/", MemberAccountsView.as_view(), name="member-accounts"),
+    path("accounts/<int:user_id>/change-role/", MemberRoleChangeView.as_view(), name="member-role-change"),
     path(
         "accounts/<int:user_id>/<str:action>/",
         MemberAccountActionView.as_view(),
