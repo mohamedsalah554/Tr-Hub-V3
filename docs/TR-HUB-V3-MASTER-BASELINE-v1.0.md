@@ -1,9 +1,9 @@
 # TR Hub V3 — Master Project Baseline v1.0
 
-**Status:** Approved project baseline; reconciled through merged PR #25  
+**Status:** Approved project baseline; reconciled through merged PR #27  
 **Reconciliation date:** 2026-12-17  
 **Repository:** `mohamedsalah554/Tr-Hub-V3`  
-**Main baseline commit at reconciliation:** `56feb5242a6f42143dc162c3e23b8e408bae384b`  
+**Main baseline commit at reconciliation:** `0c9b7913d72409164468f530ec3a4b29a1ff5f57`  
 **Purpose:** Single source of truth for approved scope, decisions, verified implementation status, repository evidence, database-state caveats, and the next delivery sequence.
 
 > This document distinguishes approved design, code merged into `main`, CI verification, and production database state. Passing CI does not prove production deployment or production database changes.
@@ -87,7 +87,7 @@ Technical roles and organizational positions are distinct.
 
 ## 4. Repository and implementation baseline
 
-**Verified `main` commit at reconciliation:** `56feb5242a6f42143dc162c3e23b8e408bae384b`.
+**Verified `main` commit at reconciliation:** `0c9b7913d72409164468f530ec3a4b29a1ff5f57`.
 
 The following implementation milestones are merged into `main`:
 
@@ -113,8 +113,10 @@ Relevant merged pull requests:
 - [PR #23](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/23) — username-only identity baseline clarification.
 - [PR #24](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/24) — IAM physical database design reconciliation.
 - [PR #25](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/25) — approved IAM policy and implementation-notes alignment.
+- [PR #26](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/26) — Master Project Baseline reconciliation through PR #25.
+- [PR #27](https://github.com/mohamedsalah554/Tr-Hub-V3/pull/27) — Implementation Roadmap reconciliation through PR #26.
 
-All listed pull requests are merged. This does not imply production deployment or full acceptance of the corresponding domain.
+All listed pull requests are merged. PR #26 and PR #27 are included in the verified repository history. This does not imply production deployment or full acceptance of the corresponding domain.
 
 ## 5. Backend implementation status
 
@@ -174,23 +176,23 @@ That snapshot recorded:
 
 ## 8. Testing, CI, and pull-request status
 
-- The latest reviewed `main` commit at reconciliation is `56feb5242a6f42143dc162c3e23b8e408bae384b`.
-- GitHub reported two check runs for this commit; both completed successfully (Backend and Frontend).
-- PR #25 is merged and closed. Its merge commit is the current `main` baseline stated above.
+- The latest reviewed `main` commit at reconciliation is `0c9b7913d72409164468f530ec3a4b29a1ff5f57`.
+- Main CI run #49993111219 completed successfully; Backend and Frontend jobs both passed.
+- PR #27 is merged and closed. Its squash merge commit is the current `main` baseline stated above.
 - There were no open pull requests at the time of this reconciliation.
 - CI success confirms only the checks executed in that CI run. It does not establish full end-to-end acceptance, production deployment, or production database mutation.
 - Recheck GitHub for live PR and CI status before relying on this historical repository snapshot for a later change.
 
 ## 9. Documentation reconciliation register
 
-Documentation is being reconciled one document at a time. Current register:
+Related baseline documents are reconciled together when a single bounded review can establish consistency across them. Current register:
 
 | Document | Status at this reconciliation |
 |---|---|
 | `README.md` | Reconciled and merged in PR #20. |
-| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | This update: align repository baseline, merged PR history through #25, implementation status, and open decisions. |
-| `docs/IMPLEMENTATION-ROADMAP.md` | Previously reconciled and merged in PR #22; a fresh consistency pass against this Master Baseline remains part of the documentation sequence. |
-| `docs/DECISIONS-BASELINE.md` | Username-only identity correction merged in PR #23; review central decision-register coverage for the open membership lifecycle and `RolePermission` questions. |
+| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | This consolidated reconciliation: align repository baseline, merged PR history through #27, implementation status, and open decisions. |
+| `docs/IMPLEMENTATION-ROADMAP.md` | Reconciled through PR #27; repository baseline and merged PR history are current through PR #27. |
+| `docs/DECISIONS-BASELINE.md` | Username-only identity correction from PR #23 retained; membership lifecycle and effective `RolePermission` source are explicitly documented as unresolved decisions.
 | `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Reconciled with implementation evidence in PR #24. |
 | IAM Logical Design, Permission Matrix, and Permission Catalog | Reviewed and aligned with approved IAM policy and implementation notes in PR #25. |
 
@@ -198,7 +200,7 @@ This Master Baseline is authoritative for project scope and high-level implement
 
 ## 10. Approved delivery sequence
 
-1. Finish the remaining documentation consistency review one document at a time. Complete, verify, and close each PR before opening the next.
+1. Complete and close the consolidated baseline-document reconciliation PR, then proceed to Foundation and IAM acceptance.
 2. Complete acceptance of Foundation and IAM, including role/resource authorization coverage and account-lifecycle security checks.
 3. Complete the shared application foundation: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and reusable UI primitives.
 4. Implement the remaining approved modules in dependency order, with API authorization, tests, and acceptance checks included in each module.
@@ -214,7 +216,7 @@ The exact order of remaining domain modules must follow their approved dependenc
 - Do not change approved role/permission policy under the guise of refactoring.
 - Do not create/apply production migrations, seed production records, alter RLS, or run destructive SQL without separate explicit approval for that database operation.
 - Keep V2 unchanged.
-- Reconcile documentation one document at a time; do not accumulate multiple open documentation PRs.
+- Keep documentation PRs bounded and reviewable; consolidate related baseline consistency updates when appropriate.
 - Do not resolve the open membership lifecycle or `RolePermission` decisions by assumption.
 - Update this file when a verified implementation milestone, approved decision, database state, or delivery sequence changes.
 
@@ -222,5 +224,6 @@ The exact order of remaining domain modules must follow their approved dependenc
 
 - **v1.0 — 2026-12-16:** Original project-owner-approved Master Project Baseline.
 - **v1.0 reconciliation — 2026-12-17 (PR #21):** Reconciled the initial baseline through PR #20 and documented historical database evidence.
-- **v1.0 reconciliation — 2026-12-17 (proposed follow-up to PR #25):** Aligns the repository baseline and merged implementation history through PR #25, clarifies IAM implementation boundaries and the two open decisions, and updates the documentation reconciliation register.
+- **v1.0 reconciliation — 2026-12-17 (PR #26):** Aligns the repository baseline and merged implementation history through PR #25, clarifies IAM implementation boundaries and the two open decisions, and updates the documentation reconciliation register.
+- **v1.0 reconciliation — 2026-12-17 (proposed PR #28):** Updates the verified repository baseline through PR #27, records PR #26 and PR #27 in the merged history, and aligns the central decision register and documentation reconciliation status.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
