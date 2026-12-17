@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 type Language = 'ar' | 'en'
 type MemberOption = { user_id: number; account?: { username: string }; membership?: { membership_id: number; role: string | null; membership_status: string } }
-type AccessOption = { user_id: number; is_platform_super_admin: boolean; permissions: string[] }
+type AccessOption = { user_id: number; is_platform_super_admin: boolean; membership: { status: string; roles: string[] } | null; permissions: string[] }
 type RolePolicy = { role: string; baseline: string[]; envelope: string[]; customizations: { permission_code: string; effect: 'ALLOW' | 'DENY'; reason: string; created_at: string; updated_at: string }[] }
 type Grant = { id: number; permission_code: string; effect: 'ALLOW' | 'DENY'; reason: string; granted_at: string; expires_at: string | null; revoked_at: string | null }
 type GrantList = { membership_id: number; grants: Grant[] }
@@ -105,9 +105,11 @@ export default function AccessPolicyManagement({ language, access, members }: {
   const selectedMember = targetMembers.find(member => String(member.membership?.membership_id) === selectedMembershipId)
   const selectedRole = selectedMember?.membership?.role ?? ''
   const isPlatform = access.is_platform_super_admin
-  const canManageRole = isPlatform || (roleCode !== 'ADMIN' && has('iam.roles.assign'))
+  const isCommitteeAdmin = access.membership?.status === 'ACTIVE' && access.membership.roles.length === 1 && access.membership.roles[0] === 'ADMIN'
+  const canManageRole = isPlatform || (isCommitteeAdmin && roleCode !== 'ADMIN' && has('iam.roles.assign'))
   const canManageGrant = Boolean(selectedMember && (
     isPlatform || (
+      isCommitteeAdmin &&
       has('iam.permissions.grant') &&
       selectedMember.user_id !== access.user_id &&
       selectedRole !== 'ADMIN'
@@ -128,9 +130,14 @@ export default function AccessPolicyManagement({ language, access, members }: {
       const data = await response.json() as RolePolicy
       setPolicy(data)
       setPermissionCode(current => current && data.envelope.includes(current) ? current : '')
+      setRoleEffect(current => {
+        const selected = customizationMap.get(permissionCode)
+        if (selected && selected.permission_code === permissionCode) return selected.effect
+        return data.baseline.includes(permissionCode) ? 'DENY' : 'ALLOW'
+      })
     } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed) }
     finally { setPolicyLoading(false) }
-  }, [canViewRoles, roleCode, t.failed])
+  }, [canViewRoles, roleCode, t.failed, customizationMap, permissionCode])
 
   const loadGrants = useCallback(async () => {
     if (!canViewGrants || !selectedMembershipId) { setGrantList(null); return }
@@ -268,7 +275,7 @@ export default function AccessPolicyManagement({ language, access, members }: {
             <label>{t.permission}<select value={permissionCode} onChange={event => {
               const code = event.target.value
               setPermissionCode(code)
-              setRoleEffect(policy.baseline.includes(code) ? 'DENY' : 'ALLOW')
+              setRoleEffect(customizationMap.get(code)?.effect ?? (policy.baseline.includes(code) ? 'DENY' : 'ALLOW'))
             }} required>
               <option value="">{t.choosePermission}</option>
               {customizablePermissions.map(code => <option key={code} value={code}>{code} · {policy.baseline.includes(code) ? t.baselineAllow : t.optional}</option>)}
