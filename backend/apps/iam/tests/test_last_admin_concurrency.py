@@ -2,7 +2,7 @@ import queue
 from threading import Thread
 from unittest.mock import patch
 
-from django.db import close_old_connections, transaction
+from django.db import connections, transaction
 from django.test import TransactionTestCase, skipUnlessDBFeature
 from rest_framework.test import APIClient
 
@@ -74,7 +74,6 @@ class LastAdminConcurrencyTests(TransactionTestCase):
             return original_lock()
 
         def deactivate(user_id):
-            close_old_connections()
             try:
                 client = APIClient()
                 client.force_authenticate(user=self.super_admin)
@@ -87,7 +86,8 @@ class LastAdminConcurrencyTests(TransactionTestCase):
             except Exception as exc:  # surfaced in the test thread
                 errors.put(exc)
             finally:
-                close_old_connections()
+                # Close thread-local database sessions before test DB teardown.
+                connections.close_all()
 
         with patch(
             "apps.iam.views.lock_admin_position_rows",
