@@ -261,17 +261,19 @@ class MemberAccountActionView(APIView):
             )
 
         if action == "reset-password":
-            _, temporary_password = reset_user_password_with_temporary_password(
-                membership.user
-            )
-            record_event(
-                event_code="iam.account.password_reset",
-                actor=request.user,
-                target_type="account",
-                target_id=membership.user_id,
-                request=request,
-                metadata={"username": membership.user.username},
-            )
+            # Keep the credential reset and its audit record in one transaction.
+            with transaction.atomic():
+                _, temporary_password = reset_user_password_with_temporary_password(
+                    membership.user
+                )
+                record_event(
+                    event_code="iam.account.password_reset",
+                    actor=request.user,
+                    target_type="account",
+                    target_id=membership.user_id,
+                    request=request,
+                    metadata={"username": membership.user.username},
+                )
             return no_store(
                 Response(
                     {
@@ -283,15 +285,17 @@ class MemberAccountActionView(APIView):
             )
 
         if action == "revoke-sessions":
-            user = revoke_all_sessions(membership.user)
-            record_event(
-                event_code="iam.account.sessions_revoked",
-                actor=request.user,
-                target_type="account",
-                target_id=user.pk,
-                request=request,
-                metadata={"username": user.username, "session_version": user.session_version},
-            )
+            # Session invalidation and its audit record must succeed or fail together.
+            with transaction.atomic():
+                user = revoke_all_sessions(membership.user)
+                record_event(
+                    event_code="iam.account.sessions_revoked",
+                    actor=request.user,
+                    target_type="account",
+                    target_id=user.pk,
+                    request=request,
+                    metadata={"username": user.username, "session_version": user.session_version},
+                )
             return Response(
                 {"user_id": user.pk, "session_version": user.session_version}
             )
