@@ -87,7 +87,7 @@ Technical roles and organizational positions are distinct.
 
 ## 4. Repository and implementation baseline
 
-**Verified `main` commit at this reconciliation:** `3cd4274ee50da770303e1906a57ad57bb547caa1` (squash merge of PR #28).
+**Verified `main` commit at this reconciliation:** `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (squash merge of PR #30).
 
 The following implementation milestones are merged into `main`:
 
@@ -177,9 +177,9 @@ That snapshot recorded:
 
 ## 8. Testing, CI, and pull-request status
 
-- The verified `main` commit at this reconciliation is `3cd4274ee50da770303e1906a57ad57bb547caa1`.
+- The verified `main` commit at this reconciliation is `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (PR #30 squash merge).
 - Main CI run [#50004948903](https://github.com/mohamedsalah554/Tr-Hub-V3/actions/runs/50004948903), on that exact commit, completed successfully; Backend and Frontend jobs both passed.
-- PR #28 is merged and closed. Its squash merge commit is the current `main` baseline stated above.
+- PRs #28, #29, and #30 are merged and closed. PR #30 is the current `main` baseline stated above.
 - The repository had no open pull requests when this reconciliation began; recheck GitHub for live status after this documentation PR.
 - CI success confirms only the checks executed in that CI run. It does not establish full end-to-end acceptance, production deployment, or production database mutation.
 - Recheck GitHub for live PR and CI status before relying on this historical repository snapshot for a later change.
@@ -193,11 +193,11 @@ Related baseline documents are reconciled together when a single bounded review 
 | `README.md` | Reconciled and merged in PR #20. |
 | `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | Reconciled through merged PR #28; verified main baseline, CI evidence, PR history, and delivery sequence updated. |
 | `docs/IMPLEMENTATION-ROADMAP.md` | Reconciled through merged PR #28; repository baseline, merged PR history, and next delivery sequence updated. |
-| `docs/DECISIONS-BASELINE.md` | Username-only identity correction from PR #23 retained; membership lifecycle approved and documented; hybrid `ROLE_BASELINES` + controlled `RolePermission` customization model approved; implementation policy details remain open. |
+| `docs/DECISIONS-BASELINE.md` | Username-only identity and membership lifecycle decisions retained; detailed hybrid role-permission policy and authority boundaries approved and reconciled in this documentation PR. |
 | `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Reconciled with implementation evidence in PR #24. |
 | IAM Logical Design, Permission Matrix, and Permission Catalog | Reviewed and aligned with approved IAM policy and implementation notes in PR #25. |
 
-This Master Baseline is authoritative for project scope and high-level implementation status. Detailed IAM design, matrix, and catalog documents remain authoritative for IAM semantics and exact permission codes. Where a product decision is explicitly marked open, no implementation or document may silently resolve it.
+This Master Baseline is authoritative for project scope and high-level implementation status. Detailed IAM design, matrix, and catalog documents remain authoritative for IAM semantics and exact permission codes. Where an implementation or acceptance item remains open, no code or database change may be inferred from documentation approval.
 
 ## 10. Approved delivery sequence
 
@@ -217,7 +217,7 @@ The exact order of remaining domain modules must follow their approved dependenc
 - Do not create/apply production migrations, seed production records, alter RLS, or run destructive SQL without separate explicit approval for that database operation.
 - Keep V2 unchanged.
 - Keep documentation PRs bounded and reviewable; consolidate related baseline consistency updates when appropriate.
-- Implement the approved membership lifecycle only through a separately scoped and approved code/database change; implement the approved hybrid `ROLE_BASELINES` + `RolePermission` model only after its detailed policy and separate code/database approval.
+- Implement the approved membership lifecycle and detailed hybrid `ROLE_BASELINES` + `RolePermission` policy only through separately scoped and approved code/database changes.
 - Update this file when a verified implementation milestone, approved decision, database state, or delivery sequence changes.
 
 ## 12. Approval and history
