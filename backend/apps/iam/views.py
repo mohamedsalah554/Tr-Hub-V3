@@ -24,6 +24,18 @@ from apps.iam.models import (
 
 ADMIN_POSITION_CODES = frozenset({"CHAIR", "GOV_COORDINATOR", "DEPUTY_GOV_COORDINATOR"})
 
+
+def lock_admin_position_rows():
+    """Serialize operations that can change the active ADMIN population."""
+    positions = list(
+        OrganizationalPosition.objects.select_for_update()
+        .filter(code__in=ADMIN_POSITION_CODES)
+        .order_by("code")
+    )
+    return len(positions) == len(ADMIN_POSITION_CODES) and all(
+        position.is_active for position in positions
+    )
+
 POSITION_ROLE_MAP = {
     "CHAIR": "ADMIN",
     "DEPUTY_CHAIR": "DEPUTY_ADMIN",
@@ -139,12 +151,7 @@ class MemberAccountsView(APIView):
         try:
             with transaction.atomic():
                 if role_code == "ADMIN":
-                    locked_admin_positions = list(
-                        OrganizationalPosition.objects.select_for_update()
-                        .filter(code__in=ADMIN_POSITION_CODES, is_active=True)
-                        .order_by("code")
-                    )
-                    if len(locked_admin_positions) != len(ADMIN_POSITION_CODES):
+                    if not lock_admin_position_rows():
                         return Response(
                             {"detail": "The three ADMIN positions are not fully configured."},
                             status=409,
@@ -315,6 +322,14 @@ class MemberAccountActionView(APIView):
                     revoked_at__isnull=True, role__code="ADMIN", role__is_active=True
                 ).exists()
                 if is_admin:
+                    # Lock the same shared position rows used by ADMIN creation.
+                    # This serializes concurrent deactivations across different users.
+                    if not lock_admin_position_rows():
+                        return Response(
+                            {"detail": "The three ADMIN positions are not fully configured."},
+                            status=409,
+                        )
+
                     another_active_admin = (
                         CommitteeMembership.objects.filter(
                             status=CommitteeMembership.Status.ACTIVE,
