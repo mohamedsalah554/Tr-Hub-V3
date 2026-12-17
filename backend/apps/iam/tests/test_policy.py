@@ -270,6 +270,34 @@ class PermissionResolverTests(SimpleTestCase):
                 grants=[{"code": "foundation.settings.manage", "effect": "ALLOW"}],
             )
 
+    def test_expired_out_of_envelope_grant_is_ignored(self):
+        expired_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        permissions = self.resolve(
+            roles=("MEMBER",),
+            grants=[
+                {
+                    "code": "foundation.settings.manage",
+                    "effect": "ALLOW",
+                    "expires_at": expired_at,
+                }
+            ],
+        )
+        self.assertNotIn("foundation.settings.manage", permissions)
+        self.assertIn("iam.access.view_own", permissions)
+
+    def test_revoked_historical_grant_is_ignored(self):
+        permissions = self.resolve(
+            roles=("MEMBER",),
+            grants=[
+                {
+                    "code": "not.a.real.permission",
+                    "effect": "ALLOW",
+                    "revoked_at": datetime.now(timezone.utc),
+                }
+            ],
+        )
+        self.assertIn("iam.access.view_own", permissions)
+
     def test_super_admin_is_not_an_ordinary_committee_role(self):
         with self.assertRaises(ValueError):
             self.resolve(roles=("SUPER_ADMIN",))
