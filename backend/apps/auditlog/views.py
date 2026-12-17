@@ -66,28 +66,35 @@ class AuditEventsView(APIView):
         except (EmptyPage, PageNotAnInteger):
             page = paginator.page(paginator.num_pages or 1)
 
+        results = []
+        for event in page.object_list:
+            item = {
+                "id": event.pk,
+                "event_code": event.event_code,
+                "actor": {
+                    "id": event.actor_id,
+                    "username": event.actor_username,
+                },
+                "target": {
+                    "type": event.target_type,
+                    "id": event.target_id,
+                },
+                "occurred_at": event.occurred_at,
+                "metadata": event.metadata,
+            }
+            # Network/device identifiers are security telemetry. Expose them
+            # only to users granted full audit-record access.
+            if has_full_audit_access:
+                item.update({
+                    "ip_address": event.ip_address,
+                    "user_agent": event.user_agent,
+                    "request_id": event.request_id,
+                })
+            results.append(item)
+
         return Response({
             "count": paginator.count,
             "page": page.number,
             "page_size": page_size,
-            "results": [
-                {
-                    "id": event.pk,
-                    "event_code": event.event_code,
-                    "actor": {
-                        "id": event.actor_id,
-                        "username": event.actor_username,
-                    },
-                    "target": {
-                        "type": event.target_type,
-                        "id": event.target_id,
-                    },
-                    "occurred_at": event.occurred_at,
-                    "ip_address": event.ip_address,
-                    "user_agent": event.user_agent,
-                    "request_id": event.request_id,
-                    "metadata": event.metadata,
-                }
-                for event in page.object_list
-            ],
+            "results": results,
         })
