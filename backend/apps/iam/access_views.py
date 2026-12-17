@@ -28,6 +28,7 @@ class CurrentIAMAccessView(APIView):
                 ),
             }
         return Response({
+            "user_id": request.user.pk,
             "is_platform_super_admin": request.user.is_platform_super_admin,
             "membership": membership_data,
             "permissions": sorted(permissions),
