@@ -63,9 +63,9 @@ The four leadership positions are distinct even where their technical system rol
 | Column | Type | Rules |
 |---|---|---|
 | id | BIGINT | Primary key |
-| user_id | BIGINT | Required FK to accounts_user; indexed, not globally unique |
+| user_id | BIGINT | Required UNIQUE one-to-one FK to accounts_user; one membership row per account |
 | position_id | BIGINT | Required FK to iam_organizationalposition |
-| status | VARCHAR(16) | `PENDING`, `ACTIVE`, `SUSPENDED`, `INACTIVE` |
+| status | VARCHAR(16) | Existing values: `ACTIVE`, `INACTIVE`, `SUSPENDED` |
 | joined_at | TIMESTAMPTZ | Nullable |
 | ended_at | TIMESTAMPTZ | Nullable; required when status is INACTIVE |
 | end_reason | VARCHAR(40) | Nullable while current; required when status is INACTIVE |
@@ -83,52 +83,26 @@ Verified current implementation:
 - Inactive and suspended memberships deny committee API access.
 - The current one-to-one relation does not support multiple historical membership rows for the same account. Although `ended_at` exists, the current model does not by itself implement a complete historical-membership/rejoin lifecycle.
 
-Approved lifecycle alignment (project-owner decision, 2026-12-17):
-- A user may have multiple historical membership rows but at most one current membership. user_id must therefore not be globally unique; enforce a partial unique constraint for current memberships using the agreed definition of current states.
-- Status values are PENDING, ACTIVE, SUSPENDED, and INACTIVE. INACTIVE is terminal; rejoining creates a new membership row linked to the same user.
-- Allowed transitions are PENDING → ACTIVE, PENDING → INACTIVE, ACTIVE → SUSPENDED, ACTIVE → INACTIVE, SUSPENDED → ACTIVE, and SUSPENDED → INACTIVE.
-- Add a separate suspension-history structure supporting repeated cycles, start/reason/expected-return/issuer and actual-resumption/approver data.
-- End history must retain end date, multi-valued reason, optional decision number, approving authority, notes, actor, and timestamp.
-- MembershipRole and MembershipPermissionGrant remain attached to the specific membership row. A new membership does not inherit prior assignments. Resuming the same suspended row restores its previous assignments unless an authorized change was made during suspension.
-- Suspension/end releases leadership-seat occupancy. A seat already held by another person is not reclaimed automatically.
-- PENDING → INACTIVE is the approved path for a pending membership that is not proceeding.
-- Tasks/projects follow the approved manual-reassignment and audit rules in the Logical Design and Decisions Baseline.
+Approved behavior after owner clarification (2026-12-17):
+- Keep the existing UNIQUE one-to-one user relation and one CommitteeMembership row per account.
+- Keep the existing ACTIVE, INACTIVE, and SUSPENDED status values; do not add PENDING.
+- Deactivation sets the same membership row to INACTIVE. Activation reactivates that same row and clears its end fields, matching the existing application behavior.
+- Do not add a separate suspension-history table or a new suspension/resumption cycle workflow.
+- Structured end details are required for administrative deactivation: end date/time, end reason, actor, and immutable Audit Log event.
+- Supported end reasons: RESIGNATION, TERM_END, ADMINISTRATIVE_DECISION, REMOVAL, VOLUNTARY_WITHDRAWAL, INACTIVITY, and OTHER. OTHER requires explanatory notes.
+- Optional end details include decision number, approving user, approving authority/person description, and notes.
+- The Audit Log event retains the end details if the membership is later reactivated and its current end fields are cleared.
 
-These are approved target-design requirements, not evidence of implementation or production schema state.
+### Required membership constraints and end-detail fields
 
-### Required membership constraints and lifecycle history
-
-Constraints and indexes for the approved target:
-- Foreign key from membership user_id to accounts_user; do not make user_id globally unique.
-- Partial unique index on user_id for current memberships, where status is one of PENDING, ACTIVE, or SUSPENDED. This allows multiple INACTIVE historical rows but prevents two simultaneous current memberships, including duplicate pending records.
-- Check constraint: ACTIVE and PENDING require ended_at IS NULL and end_reason IS NULL; INACTIVE requires ended_at and end_reason; SUSPENDED keeps ended_at NULL. Validate the exact constraint against the final service transition model before migration authoring.
-- Index membership user_id, status, position_id, and ended_at for history and operational lookup.
-- Enforce allowed state transitions in a single transactional lifecycle service; model/database constraints must prevent invalid terminal reactivation.
-
-### iam_membership_suspension — suspension/resumption periods
-
-One row represents one suspension cycle. A membership may have multiple rows over time.
-
-| Column | Type | Rules |
-|---|---|---|
-| id | BIGINT | Primary key |
-| membership_id | BIGINT | Required FK to iam_committeemembership |
-| started_at | TIMESTAMPTZ | Required |
-| reason | TEXT | Required |
-| expected_return_at | TIMESTAMPTZ | Nullable |
-| issued_by_id | BIGINT | Required FK to accounts_user |
-| resumed_at | TIMESTAMPTZ | Nullable until resumed |
-| resumed_approved_by_id | BIGINT | Nullable FK to accounts_user; required when resumed |
-| resume_notes | TEXT | Optional |
-| created_at / updated_at | TIMESTAMPTZ | Required |
-
-Constraints:
-- A membership may have multiple suspension periods, but no more than one unclosed suspension period at a time.
-- Resumption closes the current period and records the actual return and approving actor; prior periods remain retained.
-- Suspension and resumption operations, including changes to position/roles/grants during suspension, are separately recorded in the append-only Audit Log.
-- A suspended membership's previous position, role assignments, and grants remain associated with that membership. New assignments or changes during suspension must be explicit and audited.
-
-End-reason values are controlled reference values or validated codes supporting RESIGNATION, TERM_END, ADMINISTRATIVE_DECISION, REMOVAL, VOLUNTARY_WITHDRAWAL, INACTIVITY, and OTHER. OTHER requires explanatory notes. The final catalog may evolve without losing the original reason recorded on each ended membership.
+- Preserve the existing unique one-to-one user foreign key.
+- Preserve the current membership status model and leadership-seat constraints.
+- For an INACTIVE membership, require ended_at and end_reason at the database level.
+- For ACTIVE memberships, preserve the existing rule that ended_at is NULL.
+- end_reason is nullable for memberships that have not been ended.
+- OTHER requires non-empty explanatory notes at the API validation layer.
+- Indexes and other existing membership constraints remain unchanged.
+- Do not create iam_membership_suspension or add historical membership/rejoin constraints under this decision.
 
 A user account can exist without a committee membership (required for the platform Super Admin).
 
