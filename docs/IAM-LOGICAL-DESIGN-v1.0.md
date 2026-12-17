@@ -51,7 +51,7 @@ Exactly one active committee system role is allowed per membership at a time. A 
 - Effective permissions are resolved server-side from the role baseline and only those database customizations that pass the role-specific permission envelope and policy checks.
 - No database customization may grant permissions outside the role's code-defined envelope, override hard-coded restrictions, grant never-grantable capabilities, or alter Platform Super Admin authority.
 - Every customization must be performed by an authorized principal and recorded in Audit Log.
-- The detailed hybrid policy is approved in `docs/DECISIONS-BASELINE.md`: one role per membership; role-specific code-defined envelopes; ALLOW/DENY customization; four mandatory self-service permissions; manager authority; immediate effect; quarterly review; individual-grant precedence; and audit requirements.
+- The detailed hybrid policy is approved in `docs/DECISIONS-BASELINE.md`: one role per membership; role-specific code-defined envelopes; ALLOW/DENY customization; four mandatory self-service permissions; manager authority; immediate effect; individual-grant precedence; and audit requirements. Quarterly review automation is explicitly excluded from current scope.
 - Current runtime resolution still uses `ROLE_BASELINES`; the hybrid model is approved target behavior, not a statement that `RolePermission` is already active.
 
 ## 5. Provisioning and lifecycle
