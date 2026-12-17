@@ -31,7 +31,7 @@ CI evidence at this baseline: Main workflow run [#49998804343](https://github.co
 | Role assignment and revocation management | Data model exists; no dedicated management API route found | Not implemented for UI/API acceptance |
 | Individual permission grant/revoke management | Data model and resolver support exist; no dedicated management API route found | Not implemented for UI/API acceptance |
 | Role/permission catalog read APIs | No dedicated IAM route found | Not implemented |
-| Membership lifecycle management | Current model has only ACTIVE/INACTIVE/SUSPENDED and one-to-one membership; approved target includes PENDING, historical memberships, suspension history, rejoining, session revocation, and audited task reassignment | Product decision approved; implementation and API acceptance pending |
+| Membership end details | Existing one-to-one membership and activate/deactivate behavior are retained; structured end fields, reason validation, API/UI capture, and migration are being added | Partial until migration consistency, API tests, audit rollback, and frontend build pass |
 | Foundation configuration | Environment/settings and public status endpoint exist; no protected settings management API found | Partial |
 | Audit Log | Append-only model, scoped read API, and tests exist | Partial pass; expand invariants and access matrix |
 | Frontend shell, localization, themes | Login/bootstrap and light/dark provider exist | Partial; needs screen-level responsive/RTL/LTR acceptance |
@@ -46,7 +46,7 @@ CI evidence at this baseline: Main workflow run [#49998804343](https://github.co
 | `POST /api/iam/accounts/` | `iam.accounts.create` plus `iam.positions.assign`; role derives from position | `test_member_account_api.py` | Add a complete matrix for Admin, Deputy, Member, Super Admin and all position codes |
 | `GET /api/iam/positions/` | Currently requires `iam.positions.assign` | `test_member_account_api.py` | **Permission semantics mismatch to resolve:** read/list operation is gated by an assignment permission; decide whether a distinct view permission is needed |
 | `POST /api/iam/accounts/{id}/activate/` | `iam.accounts.activate` | Account API / leadership tests | Add explicit role-by-role API cases, seat collision, and audit failure rollback |
-| `POST /api/iam/accounts/{id}/deactivate/` | `iam.accounts.deactivate` | Account API / last-admin concurrency tests | Add explicit Deputy/Member denials, leadership-seat release, and full rollback assertions |
+| `POST /api/iam/accounts/{id}/deactivate/` | `iam.accounts.deactivate`; requires `end_reason`, accepts optional decision/approver/authority/notes | Account API tests | Validate reason catalog, require notes for OTHER, persist actor/time, and audit all end details atomically |
 | `POST /api/iam/accounts/{id}/reset-password/` | `iam.passwords.reset` | Account API and password lifecycle tests | Add unauthorized role matrix, target inactive account, and audit failure rollback |
 | `POST /api/iam/accounts/{id}/revoke-sessions/` | `iam.sessions.revoke_all` | Account API and password lifecycle tests | Add role matrix and verify all active sessions are rejected |
 | `POST /api/iam/committee-admin/bootstrap/` | Platform Super Admin only | `test_bootstrap_api.py`, command tests | Verify bootstrap one-time behavior under concurrent requests |
@@ -129,7 +129,9 @@ The matrix describes the approved role model and the current implementation inte
 - Create account + membership + position-derived role + audit event are atomic.
 - Temporary password is returned once, never included in list/detail responses or audit metadata, and forces first-login change.
 - Duplicate username, invalid position, arbitrary role injection, and Super Admin flag injection are rejected.
-- Activate/deactivate update account, membership status, ended timestamp, leadership seat, session version, and audit event consistently.
+- Deactivation requires a supported end reason; OTHER requires explanatory notes.
+- Deactivation stores optional decision number, approving user, approving authority/person description, notes, actor, and timestamp on the membership and in Audit Log metadata.
+- Reactivation reuses the same membership row and clears current end fields; the immutable Audit Log event retains the prior end details.
 - Last active Admin cannot be deactivated; concurrent deactivation requests cannot remove all Admins.
 - Admin cannot manage another Admin; Platform Super Admin can manage Admin targets subject to the last-Admin guard.
 - Password reset and revoke-all-sessions invalidate previous sessions.
@@ -164,7 +166,7 @@ The matrix describes the approved role model and the current implementation inte
 
 ## 7. Approved policy and remaining implementation gates
 
-1. **Membership lifecycle — approved 2026-12-17:** implementation follows the approved state/transition matrix, preserves historical memberships and repeated suspension cycles, creates a new membership on rejoining after INACTIVE, revokes sessions for SUSPENDED/INACTIVE, and avoids automatic inheritance of position/roles/grants on rejoining. Implementation remains pending.
+1. **Membership end details — clarified 2026-12-17:** retain one membership row per account and the existing activate/deactivate behavior. Add structured end details, reason validation, API/UI capture, audit metadata, and migration. Do not add PENDING, historical membership rows, a new rejoin flow, or a suspension-history workflow.
 2. **Hybrid role-permission policy — approved 2026-12-17:** detailed semantics are recorded in `docs/DECISIONS-BASELINE.md`. The policy is no longer open. The current resolver still uses `ROLE_BASELINES` and does not yet apply `RolePermission`; implementation remains pending separate approval.
 3. **Position list authorization:** the read permission for viewing active positions versus `iam.positions.assign` remains an implementation/design issue to resolve without granting write authority through a read endpoint.
 4. **API and schema delivery:** role assignment, role customization, individual grant APIs, database constraints, resolver changes, tests, and UI are not claimed complete and require a separate scoped implementation/database approval.
@@ -173,7 +175,7 @@ The matrix describes the approved role model and the current implementation inte
 
 1. Close the permission-to-endpoint mapping gaps for the existing IAM APIs, beginning with the position-list permission semantics.
 2. Add missing role-by-role API tests for account actions, including failure/rollback and session revocation.
-3. Implement the now-approved membership lifecycle after design review and separate implementation/database authorization; define the approved hybrid role-permission customization policy, then implement it only after separate code/database approval.
+3. Complete structured membership end details and acceptance tests under the separately approved scope; do not expand into a different membership lifecycle. Continue other IAM work only after this change is accepted.
 4. Implement role/grant management APIs only after their policy and audit requirements are approved.
 5. Complete Foundation settings/reference/security APIs and their authorization only after their product scope is approved.
 6. Add frontend automated tests and complete RTL/LTR, theme, responsive, and accessibility acceptance.
@@ -181,7 +183,7 @@ The matrix describes the approved role model and the current implementation inte
 
 ## 9. Scope and safety boundary
 
-This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. The membership lifecycle product decision is approved, but this matrix does not authorize implementation, schema changes, migrations, seed data, RLS, production database operations, or deployment. The hybrid RolePermission target model is approved; its detailed customization policy and implementation remain pending.
+This matrix is an acceptance reference. The structured membership end-details change is authorized on a dedicated branch, including code and a migration. Applying that migration to a production database, deployment, and PR merge remain separately gated. The hybrid RolePermission target model is approved; its detailed customization policy and implementation remain pending.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
 
