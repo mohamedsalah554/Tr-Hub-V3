@@ -51,6 +51,10 @@ class LoginView(APIView):
                 target_id=user.pk,
                 request=request,
             )
+            # SessionMiddleware normally saves the session after the view returns.
+            # Save it here so the DB-backed session row shares this transaction.
+            request.session.save()
+            request.session.modified = False
         return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
