@@ -190,7 +190,7 @@ Related baseline documents are reconciled together when a single bounded review 
 | Document | Status at this reconciliation |
 |---|---|
 | `README.md` | Reconciled and merged in PR #20. |
-| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | This consolidated reconciliation: align repository baseline, merged PR history through #27, implementation status, and open decisions. |
+| `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | Proposed in PR #28: align repository baseline, merged PR history through #27, implementation status, and open decisions; pending merge. |
 | `docs/IMPLEMENTATION-ROADMAP.md` | Reconciled through PR #27; repository baseline and merged PR history are current through PR #27. |
 | `docs/DECISIONS-BASELINE.md` | Username-only identity correction from PR #23 retained; membership lifecycle and effective `RolePermission` source are explicitly documented as unresolved decisions.
 | `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Reconciled with implementation evidence in PR #24. |
