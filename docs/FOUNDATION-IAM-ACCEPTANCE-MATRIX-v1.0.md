@@ -31,7 +31,7 @@ CI evidence at this baseline: Main workflow run [#49998804343](https://github.co
 | Role assignment and revocation management | Data model exists; no dedicated management API route found | Not implemented for UI/API acceptance |
 | Individual permission grant/revoke management | Data model and resolver support exist; no dedicated management API route found | Not implemented for UI/API acceptance |
 | Role/permission catalog read APIs | No dedicated IAM route found | Not implemented |
-| Membership lifecycle management | Active/inactive/suspended fields and timestamps exist; lifecycle semantics remain undecided | Blocked on product decision |
+| Membership lifecycle management | Current model has only ACTIVE/INACTIVE/SUSPENDED and one-to-one membership; approved target includes PENDING, historical memberships, suspension history, rejoining, session revocation, and audited task reassignment | Product decision approved; implementation and API acceptance pending |
 | Foundation configuration | Environment/settings and public status endpoint exist; no protected settings management API found | Partial |
 | Audit Log | Append-only model, scoped read API, and tests exist | Partial pass; expand invariants and access matrix |
 | Frontend shell, localization, themes | Login/bootstrap and light/dark provider exist | Partial; needs screen-level responsive/RTL/LTR acceptance |
@@ -108,7 +108,11 @@ The matrix describes the approved role model and the current implementation inte
 ### 5.2 Policy-engine cases
 
 - Unauthenticated and inactive principals resolve to no permissions.
-- Missing, inactive, suspended, or ended membership does not retain committee operational access.
+- Missing, PENDING, SUSPENDED, or INACTIVE membership does not retain committee operational access; only ACTIVE membership may authorize committee access.
+- An account may have multiple historical memberships but no more than one current membership.
+- INACTIVE membership is terminal; rejoining creates a new membership for the same account with no inherited position, roles, or grants.
+- SUSPENDED → ACTIVE resumes the same membership and restores prior position/roles/grants unless changed by an authorized action during suspension.
+- A leadership seat occupied by another person is never reclaimed automatically.
 - Multiple roles combine by union; adding MEMBER must not cancel ADMIN.
 - Explicit DENY overrides role baseline and explicit ALLOW.
 - Expired and revoked grants are ignored.
@@ -156,11 +160,11 @@ The matrix describes the approved role model and the current implementation inte
 | Responsive behavior | Build succeeds; no dedicated frontend test script | Test mobile and desktop breakpoints and keyboard/accessibility basics |
 | Frontend automated tests | Build only in current package scripts | Add a test strategy and automated coverage before UI acceptance |
 
-## 7. Decisions required before final acceptance
+## 7. Decisions and policy gates before final acceptance
 
 These are intentionally unresolved and must not be silently decided during implementation:
 
-1. **Membership lifecycle:** define the meaning and permitted transitions for ACTIVE, INACTIVE, and SUSPENDED; whether ended memberships can be reactivated or whether rejoining creates a new membership/history record; and how account deactivation relates to membership termination.
+1. **Membership lifecycle — approved 2026-12-17:** implementation must follow the approved state/transition matrix (PENDING → ACTIVE/INACTIVE, ACTIVE → SUSPENDED/INACTIVE, SUSPENDED → ACTIVE/INACTIVE), preserve historical memberships and repeated suspension cycles, create a new membership on rejoining after INACTIVE, revoke sessions for SUSPENDED/INACTIVE, and avoid automatic inheritance of position/roles/grants on rejoining. The implementation remains pending.
 2. **Role permission source of truth:** current authorization uses `ROLE_BASELINES` in `backend/apps/iam/policy.py`. `RolePermission` exists as a model but is not currently used by the resolver. Decide whether to retain code-defined baselines or migrate to DB-driven role permissions. Do not implement either direction until approved.
 3. **Position list authorization:** decide whether viewing active positions should use a read permission separate from `iam.positions.assign`.
 4. **Permission grant policy:** define which committee roles may grant/revoke permissions, the approval/audit requirements, and whether a grant may be time-bounded. Existing resolver restrictions remain unchanged until the policy is approved.
@@ -169,7 +173,7 @@ These are intentionally unresolved and must not be silently decided during imple
 
 1. Close the permission-to-endpoint mapping gaps for the existing IAM APIs, beginning with the position-list permission semantics.
 2. Add missing role-by-role API tests for account actions, including failure/rollback and session revocation.
-3. Decide membership lifecycle and permission source-of-truth questions with the product owner.
+3. Implement the now-approved membership lifecycle after design review and separate implementation/database authorization; separately decide the still-open permission source-of-truth question.
 4. Implement role/grant management APIs only after their policy and audit requirements are approved.
 5. Complete Foundation settings/reference/security APIs and their authorization only after their product scope is approved.
 6. Add frontend automated tests and complete RTL/LTR, theme, responsive, and accessibility acceptance.
@@ -177,4 +181,4 @@ These are intentionally unresolved and must not be silently decided during imple
 
 ## 9. Scope and safety boundary
 
-This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. Creating this matrix does not approve the open product decisions above.
+This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. The membership lifecycle product decision is approved, but this matrix does not authorize implementation, schema changes, migrations, seed data, RLS, production database operations, or deployment. The RolePermission source-of-truth decision remains open.
