@@ -107,7 +107,7 @@ class MembershipRole(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["membership", "role"], condition=Q(revoked_at__isnull=True), name="iam_unique_active_membership_role")
+            models.UniqueConstraint(fields=["membership"], condition=Q(revoked_at__isnull=True), name="iam_one_active_role_per_membership")
         ]
 
 
@@ -130,12 +130,35 @@ class Permission(models.Model):
 
 
 class RolePermission(models.Model):
+    class Effect(models.TextChoices):
+        ALLOW = "ALLOW", "Allow"
+        DENY = "DENY", "Deny"
+
     role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="permission_links")
     permission = models.ForeignKey(Permission, on_delete=models.PROTECT, related_name="role_links")
+    effect = models.CharField(max_length=8, choices=Effect.choices, default=Effect.ALLOW)
+    reason = models.TextField(default="Legacy role permission customization")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="iam_role_customizations_created",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="iam_role_customizations_updated",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["role", "permission"], name="iam_unique_role_permission")
+            models.UniqueConstraint(fields=["role", "permission"], name="iam_unique_role_permission"),
+            models.CheckConstraint(condition=~Q(reason=""), name="iam_role_permission_reason_required"),
         ]
 
 
