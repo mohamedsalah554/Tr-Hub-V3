@@ -344,7 +344,7 @@ class MemberAccountManagementAPITests(TestCase):
         target = User.objects.get(username=self.member.username)
 
         missing = self.client.post(
-            f"/api/iam/accounts/{target.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
+            f"/api/iam/accounts/{target.pk}/deactivate/", {}, format="json"
         )
         self.assertEqual(missing.status_code, 400)
         self.assertTrue(target.is_active)
