@@ -1,6 +1,6 @@
 # IAM — Permission Catalog v1.0
 
-Status: **Approved v1.0 — approved by the project owner. This approval authorizes IAM implementation and automated tests, but does not authorize database migrations or Supabase schema changes.** The role baseline is derived from the approved IAM Permission Matrix v1.0. Permission codes and their exact action boundaries require owner review. No migrations, seed data, or Supabase schema changes are authorized.
+Status: **Approved v1.0 — approved by the project owner.** The permission codes, bilingual labels, and role-baseline boundaries in this document are the approved catalog for IAM implementation and automated tests. This approval does not authorize production database migrations, Supabase schema changes, or production seed operations.
 
 ## 1. Catalog rules
 
@@ -12,7 +12,7 @@ Status: **Approved v1.0 — approved by the project owner. This approval authori
 - `DEPUTY_ADMIN` receives operational permissions but no role/permission administration, security configuration, or report export by default.
 - `MEMBER` receives only assigned permissions and records, plus the self-service permissions listed below.
 - Explicit member `DENY` overrides role-derived `ALLOW`; an explicit `ALLOW` cannot bypass inactive status, resource scope, confidentiality, or immutable audit rules.
-- The platform Super Admin is separate from committee roles. Platform setup/recovery capabilities are not represented by this committee permission catalog.
+- Platform Super Admin is a separate platform-level identity, not a committee role or membership. It receives every permission in this catalog, including all committee and platform capabilities, except structurally prohibited permissions such as `auditlog.records.delete`.
 
 ## 2. Permission catalog
 
@@ -142,7 +142,7 @@ This table defines the baseline role grants. "Assigned only" means the permissio
 | Permission group | ADMIN | DEPUTY_ADMIN | MEMBER |
 |---|---|---|---|
 | Foundation settings/references | All except platform-only capabilities | View only | None |
-| Foundation security | `foundation.security.manage` | None | None |
+| Foundation security | None — Platform Super Admin only | None | None |
 | IAM account/membership administration | All committee account and membership actions | View accounts and memberships | Own account only |
 | IAM role/permission administration | Role assignment and individual grants | None | None |
 | IAM session/password administration | Reset/revoke for authorized accounts | No global reset/revoke | Change own password; logout |
@@ -152,15 +152,18 @@ This table defines the baseline role grants. "Assigned only" means the permissio
 | Surveys Management | All survey actions | Operational survey lifecycle and permitted results | Submit intended surveys; own response; assigned result access only |
 | Trainers Management | All trainer actions | Operational trainer actions | Assigned trainer records/actions only |
 | Evaluation & Performance | All actions including privileged annual review controls | Operational actions; no finalization/reopening by default | Assigned evaluation tasks and own permitted feedback |
-| Audit Log | Full permitted read and configuration | Limited operational event read | None |
+| Audit Log | Read permitted audit records/events; no configuration | Limited operational event read; no configuration | None |
 | `reports.export` | Explicit per-account grant only | No | No |
 
+Platform Super Admin authority is additional to the committee-role table above; it is not a fourth committee role. It receives all catalog permissions, including `foundation.security.manage` and `auditlog.configuration.manage`, without needing a committee membership or individual grant.
+
 Additional constraints:
-- No role receives `auditlog.records.delete`; audit records are append-only.
+- No role or platform principal receives `auditlog.records.delete`; audit records are append-only.
 - `reports.export` is never inherited automatically from ADMIN, DEPUTY_ADMIN, or MEMBER. It is granted explicitly to specifically approved ADMIN accounts only.
 - `surveys.responses.export` is separately sensitive and does not automatically grant general report export.
 - DEPUTY_ADMIN does not receive `iam.roles.assign`, `iam.permissions.grant`, `foundation.security.manage`, `auditlog.configuration.manage`, `evaluation.annual_review.finalize`, or `evaluation.annual_review.reopen` by default.
-- The ADMIN role baseline may include `evaluation.annual_review.finalize` and `evaluation.annual_review.reopen`; report export remains individually restricted even for ADMIN.
+- The ADMIN role baseline includes `evaluation.annual_review.finalize` and `evaluation.annual_review.reopen`; report export remains individually restricted even for ADMIN.
+- Committee ADMIN does not receive `foundation.security.manage` or `auditlog.configuration.manage`; those platform configuration permissions are reserved for Platform Super Admin.
 
 ## 4. Explicit member grants and precedence
 
@@ -203,7 +206,7 @@ Required security regression cases:
 
 The project owner approved Permission Catalog v1.0, including:
 - the complete permission codes and bilingual labels listed in this catalog;
-- the ADMIN, DEPUTY_ADMIN, and MEMBER baseline;
+- the ADMIN, DEPUTY_ADMIN, and MEMBER committee baselines, plus the separate Platform Super Admin full-catalog rule (excluding structurally prohibited audit deletion);
 - the approved operational access of DEPUTY_ADMIN without role/permission administration, security configuration, or default general report export;
 - separate sensitive handling for survey-response export and general report export;
 - ADMIN-only annual review finalization and reopening by default;
