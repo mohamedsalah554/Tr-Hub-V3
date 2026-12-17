@@ -179,7 +179,7 @@ That snapshot recorded:
 - The latest reviewed `main` commit at reconciliation is `0c9b7913d72409164468f530ec3a4b29a1ff5f57`.
 - Main CI run #49993111219 completed successfully; Backend and Frontend jobs both passed.
 - PR #27 is merged and closed. Its squash merge commit is the current `main` baseline stated above.
-- There were no open pull requests at the time of this reconciliation.
+- There were no open pull requests on the verified `main` baseline before this reconciliation PR was opened.
 - CI success confirms only the checks executed in that CI run. It does not establish full end-to-end acceptance, production deployment, or production database mutation.
 - Recheck GitHub for live PR and CI status before relying on this historical repository snapshot for a later change.
 
