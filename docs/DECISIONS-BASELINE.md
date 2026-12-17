@@ -43,22 +43,70 @@
 - Trainer Evaluation is independent from Program Evaluation and Training Impact Measurement.
 - Survey context links require server-side reference validation and authorization.
 
-## Open decisions — explicit project-owner approval required
+## Approved decision — Committee membership lifecycle
 
-The following items are intentionally unresolved. They are recorded here for visibility and must not be treated as approved behavior or implemented by inference.
+The project owner approved the following lifecycle semantics on 2026-12-17. These are approved product decisions; they do not authorize implementation or database mutation by themselves.
 
-### 1. Committee membership lifecycle and rejoining
-- The current single-committee implementation models one `CommitteeMembership` row per user. This is an implementation constraint, not a final decision about the complete membership lifecycle.
-- The exact distinction and transitions between temporary suspension, administrative deactivation, and permanently ended membership remain undecided.
-- Whether a returning member reuses the existing membership or receives a new historical membership record remains undecided.
-- Required historical retention, treatment of prior role assignments and permission grants, and reactivation/rejoining rules must be defined together.
-- Until the project owner explicitly approves this lifecycle, do not add statuses, change the one-to-one relationship, introduce historical membership rows, alter constraints, or run migrations/data changes.
+### Statuses and transitions
+- PENDING — awaiting activation.
+- ACTIVE — current active committee membership.
+- SUSPENDED — temporary suspension; the same membership record may be resumed.
+- INACTIVE — ended membership; this record is terminal and is never reactivated.
+- Allowed transitions: PENDING → ACTIVE, PENDING → INACTIVE, ACTIVE → SUSPENDED, ACTIVE → INACTIVE, SUSPENDED → ACTIVE, and SUSPENDED → INACTIVE.
+- Returning from INACTIVE creates a new membership record linked to the same user account. A user may have multiple historical memberships but only one current membership at a time.
 
-### 2. Effective role-permission source
-- The current authorization implementation derives committee role permissions from static `ROLE_BASELINES` in `backend/apps/iam/policy.py`.
-- The `RolePermission` model exists, but its rows are not currently the active source used by permission resolution.
-- It remains undecided whether, and under what governance and validation rules, `RolePermission` should become the dynamic database-backed source of effective role permissions.
-- Until that decision is explicitly approved, preserve the current `ROLE_BASELINES` behavior. Do not switch authorization to database-driven role permissions, seed or edit role-permission rows as effective policy, or change the approved permission outcomes.
+### End reasons and history
+- Membership end records the end date, reason, optional administrative decision number, approving authority, notes, operation timestamp, and actor.
+- End reasons support multiple values, including resignation, term end, administrative decision, removal, voluntary withdrawal, inactivity under committee rules, and other with explanation. The final controlled catalog may be refined without collapsing these into one generic reason.
+
+### Suspension and resumption
+- Every suspension/resumption cycle is retained as a separate historical event/period.
+- A suspension records start date, reason, optional expected return date, and issuing authority.
+- Resumption records actual return date and approving authority.
+- Multiple suspension cycles are allowed for one membership.
+- Resuming the same membership restores its previous position, roles, and permission grants unless an authorized change was recorded during suspension. A leadership position already occupied by another member is not reclaimed automatically; a new administrative appointment is required.
+
+### Account access and organizational effects
+- ACTIVE membership permits sign-in subject to normal account and permission checks.
+- SUSPENDED and INACTIVE memberships deny system access and invalidate existing sessions.
+- Platform Super Admin is outside committee membership lifecycle and is unaffected by it.
+- Account identity and historical data are retained; membership suspension/end does not delete or rename the user account.
+- Ending or suspending a membership releases its leadership seat where applicable. Seat reassignment is an explicit administrative action, not an automatic restoration.
+- A new membership after INACTIVE inherits no previous position, role assignments, or permission grants. Each must be assigned afresh by an authorized administrator.
+
+### Tasks and projects
+- Completed tasks retain their historical owner.
+- Open tasks become pending reassignment; no task is transferred automatically.
+- An authorized administrator manually decides reassignment and the action is recorded in Audit Log, including previous owner, new owner, actor, time, and reason.
+- Projects do not stop automatically because a member is suspended or leaves.
+
+### Authorization
+- Platform Super Admin has platform-wide and committee-wide authority, subject to structural protections such as immutable Audit Log records.
+- Committee Admin manages the complete membership lifecycle.
+- Deputy Admin performs only lifecycle actions allowed by its granted permissions.
+- Member cannot perform administrative lifecycle actions on other members.
+
+### Implementation boundary
+- These semantics are approved for documentation and future design. They do not authorize code changes, migrations, SQL, seed changes, RLS changes, or production operations. Those require separate scoped approval.
+
+## Approved decision — hybrid role-permission governance
+
+The project owner approved the hybrid model on 2026-12-17.
+
+- `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and guardrail for each committee role.
+- `RolePermission` becomes the approved database-backed mechanism for controlled role-permission customization, subject to explicit policy validation and authorization.
+- Database customization must remain within the role-specific permission envelope defined by code. It must never grant a permission outside that envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability.
+- Platform Super Admin remains separately resolved and retains its approved full-catalog authority, subject to structural prohibitions. Committee Admins cannot customize Platform Super Admin permissions or platform security boundaries.
+- Every role-permission change must be authorized, validated, and recorded in Audit Log. Effective permissions must be resolved server-side; the frontend is not authoritative.
+- The existing resolver still uses `ROLE_BASELINES` only. The approved hybrid behavior is a target design, not a claim that database customization is already active.
+
+### Remaining policy details — approval required before implementation
+- Define the exact per-role customizable permission envelope and which baseline permissions are mandatory/non-removable.
+- Define whether customization is additive only or supports disabling optional baseline permissions, and how conflicting role assignments are resolved.
+- Define which committee role(s) may manage customizations, any approval workflow, and whether changes take effect immediately or require session refresh/revocation.
+- Define any expiry/review requirements for customized role-permission rows.
+
+Until these details are specified and implementation is separately approved, preserve current runtime behavior. Do not switch the resolver, seed effective role-permission rows, or change approved permission outcomes.
 
 ## Decision governance
 - Approved decisions above remain the baseline unless changed through an explicit project-owner decision.

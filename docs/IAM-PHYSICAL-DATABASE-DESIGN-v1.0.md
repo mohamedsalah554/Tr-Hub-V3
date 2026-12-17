@@ -63,11 +63,17 @@ The four leadership positions are distinct even where their technical system rol
 | Column | Type | Rules |
 |---|---|---|
 | id | BIGINT | Primary key |
-| user_id | BIGINT | Required FK to accounts_user; UNIQUE |
+| user_id | BIGINT | Required FK to accounts_user; indexed, not globally unique |
 | position_id | BIGINT | Required FK to iam_organizationalposition |
-| status | VARCHAR(16) | `ACTIVE`, `INACTIVE`, `SUSPENDED` |
+| status | VARCHAR(16) | `PENDING`, `ACTIVE`, `SUSPENDED`, `INACTIVE` |
 | joined_at | TIMESTAMPTZ | Nullable |
-| ended_at | TIMESTAMPTZ | Nullable |
+| ended_at | TIMESTAMPTZ | Nullable; required when status is INACTIVE |
+| end_reason | VARCHAR(40) | Nullable while current; required when status is INACTIVE |
+| end_decision_number | VARCHAR(100) | Optional administrative decision reference |
+| end_approved_by_id | BIGINT | Optional FK to accounts_user for approving authority |
+| end_approved_authority | VARCHAR(200) | Optional authority name/description when not represented by a user account |
+| end_notes | TEXT | Optional explanatory notes |
+| ended_by_id | BIGINT | Optional FK to accounts_user who recorded the end |
 | created_at / updated_at | TIMESTAMPTZ | Required |
 
 Verified current implementation:
@@ -77,9 +83,52 @@ Verified current implementation:
 - Inactive and suspended memberships deny committee API access.
 - The current one-to-one relation does not support multiple historical membership rows for the same account. Although `ended_at` exists, the current model does not by itself implement a complete historical-membership/rejoin lifecycle.
 
-Design alignment item — owner decision still required:
-- The exact distinction between temporary suspension, administrative deactivation, and permanently ended membership has not yet been finalized.
-- Whether a returning member reuses the existing membership or receives a new historical membership row remains unresolved. Do not introduce a new status, alter the one-to-one relation, or change lifecycle constraints until the project owner approves that specific lifecycle decision.
+Approved lifecycle alignment (project-owner decision, 2026-12-17):
+- A user may have multiple historical membership rows but at most one current membership. user_id must therefore not be globally unique; enforce a partial unique constraint for current memberships using the agreed definition of current states.
+- Status values are PENDING, ACTIVE, SUSPENDED, and INACTIVE. INACTIVE is terminal; rejoining creates a new membership row linked to the same user.
+- Allowed transitions are PENDING → ACTIVE, PENDING → INACTIVE, ACTIVE → SUSPENDED, ACTIVE → INACTIVE, SUSPENDED → ACTIVE, and SUSPENDED → INACTIVE.
+- Add a separate suspension-history structure supporting repeated cycles, start/reason/expected-return/issuer and actual-resumption/approver data.
+- End history must retain end date, multi-valued reason, optional decision number, approving authority, notes, actor, and timestamp.
+- MembershipRole and MembershipPermissionGrant remain attached to the specific membership row. A new membership does not inherit prior assignments. Resuming the same suspended row restores its previous assignments unless an authorized change was made during suspension.
+- Suspension/end releases leadership-seat occupancy. A seat already held by another person is not reclaimed automatically.
+- PENDING → INACTIVE is the approved path for a pending membership that is not proceeding.
+- Tasks/projects follow the approved manual-reassignment and audit rules in the Logical Design and Decisions Baseline.
+
+These are approved target-design requirements, not evidence of implementation or production schema state.
+
+### Required membership constraints and lifecycle history
+
+Constraints and indexes for the approved target:
+- Foreign key from membership user_id to accounts_user; do not make user_id globally unique.
+- Partial unique index on user_id for current memberships, where status is one of PENDING, ACTIVE, or SUSPENDED. This allows multiple INACTIVE historical rows but prevents two simultaneous current memberships, including duplicate pending records.
+- Check constraint: ACTIVE and PENDING require ended_at IS NULL and end_reason IS NULL; INACTIVE requires ended_at and end_reason; SUSPENDED keeps ended_at NULL. Validate the exact constraint against the final service transition model before migration authoring.
+- Index membership user_id, status, position_id, and ended_at for history and operational lookup.
+- Enforce allowed state transitions in a single transactional lifecycle service; model/database constraints must prevent invalid terminal reactivation.
+
+### iam_membership_suspension — suspension/resumption periods
+
+One row represents one suspension cycle. A membership may have multiple rows over time.
+
+| Column | Type | Rules |
+|---|---|---|
+| id | BIGINT | Primary key |
+| membership_id | BIGINT | Required FK to iam_committeemembership |
+| started_at | TIMESTAMPTZ | Required |
+| reason | TEXT | Required |
+| expected_return_at | TIMESTAMPTZ | Nullable |
+| issued_by_id | BIGINT | Required FK to accounts_user |
+| resumed_at | TIMESTAMPTZ | Nullable until resumed |
+| resumed_approved_by_id | BIGINT | Nullable FK to accounts_user; required when resumed |
+| resume_notes | TEXT | Optional |
+| created_at / updated_at | TIMESTAMPTZ | Required |
+
+Constraints:
+- A membership may have multiple suspension periods, but no more than one unclosed suspension period at a time.
+- Resumption closes the current period and records the actual return and approving actor; prior periods remain retained.
+- Suspension and resumption operations, including changes to position/roles/grants during suspension, are separately recorded in the append-only Audit Log.
+- A suspended membership's previous position, role assignments, and grants remain associated with that membership. New assignments or changes during suspension must be explicit and audited.
+
+End-reason values are controlled reference values or validated codes supporting RESIGNATION, TERM_END, ADMINISTRATIVE_DECISION, REMOVAL, VOLUNTARY_WITHDRAWAL, INACTIVITY, and OTHER. OTHER requires explanatory notes. The final catalog may evolve without losing the original reason recorded on each ended membership.
 
 A user account can exist without a committee membership (required for the platform Super Admin).
 
@@ -150,7 +199,9 @@ Permission code format: `<module>.<resource>.<action>`. Use only exact codes enu
 
 Constraint: unique (`role_id`, `permission_id`).
 
-Current implementation note: the `RolePermission` model and unique constraint exist, but the effective authorization path currently derives committee role permissions from the static `ROLE_BASELINES` in `backend/apps/iam/policy.py`; it does not read `RolePermission` rows. Treat this table as reserved/future persistence until a separately approved dynamic role-permission design is implemented. Do not describe its presence as proof that database-backed role-permission assignment is active.
+Approved target-design note (2026-12-17): the project owner approved a hybrid role-permission model. `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. A database row must never grant a permission outside the role-specific code-defined envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability. Platform Super Admin remains separately resolved and is not customizable through committee role rows.
+
+Current implementation note: the model and unique constraint exist, but the current resolver still uses `ROLE_BASELINES` and does not read `RolePermission` rows. The approved hybrid behavior is not yet implemented. Before migrations or resolver changes, the design must specify the exact customizable permission envelope, mandatory/non-removable baseline permissions, add/remove semantics, authorized managers, audit requirements, and activation/session-refresh behavior.
 
 ### `iam_membershippermissiongrant`
 
@@ -264,7 +315,9 @@ The checklist below records design approval, not production deployment or comple
 
 - [x] Approve extending `accounts_user` with `session_version`.
 - [x] Approve mandatory `must_change_password` enforcement for temporary member credentials.
-- [x] Approve one current committee membership per user in the current single-committee implementation.
+- [x] Approve historical membership rows with at most one current membership per user.
+- [x] Approve PENDING, ACTIVE, SUSPENDED, and terminal INACTIVE states and the explicit transition matrix.
+- [x] Approve repeated suspension/resumption history, multi-reason membership ending, manual audited task reassignment, and fresh role/position assignment on rejoining.
 - [x] Approve the five organizational position reference values.
 - [x] Approve the three committee roles and separation from platform Super Admin.
 - [x] Approve direct member-specific ALLOW/DENY grants with reason and expiry.
@@ -272,7 +325,8 @@ The checklist below records design approval, not production deployment or comple
 - [x] Approve restrictive deletion and historical retention rules.
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 - [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
-- [ ] Finalize membership end/suspension/reactivation and historical rejoin semantics before changing the current one-to-one membership model.
-- [ ] Decide whether/when `RolePermission` becomes an active source of effective role permissions; current authorization uses static role baselines.
+- [ ] Implement the approved membership-history schema, constraints, lifecycle services/APIs, session revocation, audit events, and tests after separate implementation/database approval.
+- [x] Approve the hybrid role-permission model: immutable code-defined `ROLE_BASELINES` guardrails with controlled database customization through `RolePermission`.
+- [ ] Define the detailed customization policy and implement the hybrid resolver/API/UI only after separate scoped code/database approval; current authorization still uses static role baselines.
 
 **Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
