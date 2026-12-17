@@ -199,7 +199,9 @@ Permission code format: `<module>.<resource>.<action>`. Use only exact codes enu
 
 Constraint: unique (`role_id`, `permission_id`).
 
-Current implementation note: the `RolePermission` model and unique constraint exist, but the effective authorization path currently derives committee role permissions from the static `ROLE_BASELINES` in `backend/apps/iam/policy.py`; it does not read `RolePermission` rows. Treat this table as reserved/future persistence until a separately approved dynamic role-permission design is implemented. Do not describe its presence as proof that database-backed role-permission assignment is active.
+Approved target-design note (2026-12-17): the project owner approved a hybrid role-permission model. `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. A database row must never grant a permission outside the role-specific code-defined envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability. Platform Super Admin remains separately resolved and is not customizable through committee role rows.
+
+Current implementation note: the model and unique constraint exist, but the current resolver still uses `ROLE_BASELINES` and does not read `RolePermission` rows. The approved hybrid behavior is not yet implemented. Before migrations or resolver changes, the design must specify the exact customizable permission envelope, mandatory/non-removable baseline permissions, add/remove semantics, authorized managers, audit requirements, and activation/session-refresh behavior.
 
 ### `iam_membershippermissiongrant`
 
@@ -324,6 +326,7 @@ The checklist below records design approval, not production deployment or comple
 - [x] Approve the detailed permission catalog v1.0 as the policy baseline for implementation.
 - [x] Approve Platform Super Admin full-catalog authority, including committee and platform permissions, except structurally prohibited audit-record deletion.
 - [ ] Implement the approved membership-history schema, constraints, lifecycle services/APIs, session revocation, audit events, and tests after separate implementation/database approval.
-- [ ] Decide whether/when `RolePermission` becomes an active source of effective role permissions; current authorization uses static role baselines.
+- [x] Approve the hybrid role-permission model: immutable code-defined `ROLE_BASELINES` guardrails with controlled database customization through `RolePermission`.
+- [ ] Define the detailed customization policy and implement the hybrid resolver/API/UI only after separate scoped code/database approval; current authorization still uses static role baselines.
 
 **Production status:** No production migration or schema change is authorized by this document. Do not infer current production state from source files, CI, or historical snapshots. Any read-only production inspection must be separately scoped; any migration, SQL write, seed mutation, RLS change, or destructive operation requires explicit approval for that specific operation.
