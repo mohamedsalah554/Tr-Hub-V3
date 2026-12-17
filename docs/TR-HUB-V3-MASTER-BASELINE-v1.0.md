@@ -81,7 +81,7 @@ Technical roles and organizational positions are distinct.
 - Permission policy changes require explicit approval; implementation refactoring must preserve approved outcomes.
 
 ### Scope and data safeguards
-- The current implementation still models one committee membership per account and does not yet implement the approved historical membership lifecycle. The product decision is approved; schema, API, audit, session, and test implementation remain pending separate authorization.
+- The one-to-one membership relationship and existing activate/deactivate behavior are intentional. Structured end details (reason, optional decision/approver information, notes, actor, timestamp, and audit metadata) are being implemented under a separately approved scope. No historical-membership/rejoin or new suspension-history workflow is planned.
 - Preserve finalized annual performance-review snapshots and historical records. No destructive schema/data cleanup is implied by scope decisions.
 - Trainer Evaluation remains distinct from Program Evaluation. Training Impact Measurement is not in scope.
 
@@ -193,7 +193,7 @@ Related baseline documents are reconciled together when a single bounded review 
 | `README.md` | Reconciled and merged in PR #20. |
 | `docs/TR-HUB-V3-MASTER-BASELINE-v1.0.md` | Reconciled through merged PR #28; verified main baseline, CI evidence, PR history, and delivery sequence updated. |
 | `docs/IMPLEMENTATION-ROADMAP.md` | Reconciled through merged PR #28; repository baseline, merged PR history, and next delivery sequence updated. |
-| `docs/DECISIONS-BASELINE.md` | Username-only identity and membership lifecycle decisions retained; detailed hybrid role-permission policy and authority boundaries approved and reconciled in this documentation PR. |
+| `docs/DECISIONS-BASELINE.md` | Username-only identity, clarified membership end-details behavior, and detailed hybrid role-permission policy/authority boundaries retained. |
 | `docs/IAM-PHYSICAL-DATABASE-DESIGN-v1.0.md` | Reconciled with implementation evidence in PR #24. |
 | IAM Logical Design, Permission Matrix, and Permission Catalog | Reviewed and aligned with approved IAM policy and implementation notes in PR #25. |
 
@@ -217,7 +217,7 @@ The exact order of remaining domain modules must follow their approved dependenc
 - Do not create/apply production migrations, seed production records, alter RLS, or run destructive SQL without separate explicit approval for that database operation.
 - Keep V2 unchanged.
 - Keep documentation PRs bounded and reviewable; consolidate related baseline consistency updates when appropriate.
-- Implement the approved membership lifecycle and detailed hybrid `ROLE_BASELINES` + `RolePermission` policy only through separately scoped and approved code/database changes.
+- Complete the structured membership end-details change under its approved scope; do not expand into historical memberships or suspension-history workflow. Implement the hybrid `ROLE_BASELINES` + `RolePermission` policy only through its separately approved scope.
 - Update this file when a verified implementation milestone, approved decision, database state, or delivery sequence changes.
 
 ## 12. Approval and history
@@ -227,7 +227,7 @@ The exact order of remaining domain modules must follow their approved dependenc
 - **v1.0 reconciliation — 2026-12-17 (PR #26):** Aligns the repository baseline and merged implementation history through PR #25, clarifies IAM implementation boundaries and the two open decisions, and updates the documentation reconciliation register.
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Updates the verified repository baseline through PR #27, records PR #26 and PR #27 in the merged history, and aligns the central decision register and documentation reconciliation status.
 - **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 squash merge commit and successful post-merge Main CI run, updates the documentation register, and advances the delivery sequence to Foundation and IAM acceptance.
-- **v1.0 membership lifecycle and hybrid role-permission decision reconciliation — 2026-12-17 (PR #30, merged):** Records the approved membership lifecycle/rejoining rules and hybrid `ROLE_BASELINES` + controlled `RolePermission` target model in the decision register, IAM logical/physical target designs, and Foundation & IAM acceptance matrix. The current implementation remains unchanged.
+- **v1.0 membership end-details and hybrid role-permission clarification — 2026-12-17:** Retains the one-to-one membership and current activation behavior, records the structured end-details scope, and keeps the hybrid `ROLE_BASELINES` + controlled `RolePermission` target model.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
