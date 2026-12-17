@@ -254,7 +254,7 @@ export default function MemberManagement({ language }: { language: Language }) {
         <div className="mm-create-fields">
           <label>{t.username}<input value={newUsername} onChange={event => setNewUsername(event.target.value)} autoComplete="off" required /></label>
           <label>{t.position}<select value={newPosition} onChange={event => setNewPosition(event.target.value)} required>
-            {positions.filter(position => access.is_platform_super_admin || !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code)).map(position => <option key={position.code} value={position.code}>{positionName(position)}</option>)}
+            {positions.filter(position => access?.is_platform_super_admin || !['CHAIR', 'GOV_COORDINATOR', 'DEPUTY_GOV_COORDINATOR'].includes(position.code)).map(position => <option key={position.code} value={position.code}>{positionName(position)}</option>)}
           </select></label>
         </div>
         <p>{t.createHint}</p>
