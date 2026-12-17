@@ -40,9 +40,17 @@ class LoginView(APIView):
         if user is None or not user.is_active:
             return Response({"detail": "Invalid username or password."}, status=400)
 
-        login(request, user)
-        request.session["accounts_session_version"] = user.session_version
-        record_event(event_code="auth.login.succeeded", actor=user, target_type="account", target_id=user.pk, request=request)
+        # Persist the authenticated session and its audit event atomically.
+        with transaction.atomic():
+            login(request, user)
+            request.session["accounts_session_version"] = user.session_version
+            record_event(
+                event_code="auth.login.succeeded",
+                actor=user,
+                target_type="account",
+                target_id=user.pk,
+                request=request,
+            )
         return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
@@ -83,8 +91,13 @@ class ChangePasswordView(APIView):
             user.must_change_password = False
             user.session_version += 1
             user.save(update_fields=["password", "must_change_password", "session_version"])
-
-        record_event(event_code="auth.password.changed", actor=user, target_type="account", target_id=user.pk, request=request)
+            record_event(
+                event_code="auth.password.changed",
+                actor=user,
+                target_type="account",
+                target_id=user.pk,
+                request=request,
+            )
 
         # Keep this session authenticated while invalidating every other session.
         update_session_auth_hash(request, user)
@@ -98,8 +111,16 @@ class LogoutView(APIView):
 
     def post(self, request):
         user = request.user
-        logout(request)
-        record_event(event_code="auth.logout", actor=user, target_type="account", target_id=user.pk, request=request)
+        # Session deletion and its audit event share the same DB transaction.
+        with transaction.atomic():
+            logout(request)
+            record_event(
+                event_code="auth.logout",
+                actor=user,
+                target_type="account",
+                target_id=user.pk,
+                request=request,
+            )
         return Response({"detail": "Logged out."})
 
 
