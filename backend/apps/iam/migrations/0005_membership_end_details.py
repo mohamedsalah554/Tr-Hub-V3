@@ -52,7 +52,8 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="committeemembership",
             name="end_decision_number",
-            field=models.CharField(blank=True, max_length=100),
+            field=models.CharField(blank=True, default="", max_length=100),
+            preserve_default=False,
         ),
         migrations.AddField(
             model_name="committeemembership",
@@ -68,12 +69,14 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="committeemembership",
             name="end_approved_authority",
-            field=models.CharField(blank=True, max_length=200),
+            field=models.CharField(blank=True, default="", max_length=200),
+            preserve_default=False,
         ),
         migrations.AddField(
             model_name="committeemembership",
             name="end_notes",
-            field=models.TextField(blank=True),
+            field=models.TextField(blank=True, default=""),
+            preserve_default=False,
         ),
         migrations.AddField(
             model_name="committeemembership",
