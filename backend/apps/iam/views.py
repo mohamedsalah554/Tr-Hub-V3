@@ -54,13 +54,6 @@ def serialize_membership(membership):
         "display_name": membership.user.display_name,
         "account_is_active": membership.user.is_active,
         "membership_status": membership.status,
-        "ended_at": membership.ended_at,
-        "end_reason": membership.end_reason,
-        "end_decision_number": membership.end_decision_number,
-        "end_approved_by_id": membership.end_approved_by_id,
-        "end_approved_authority": membership.end_approved_authority,
-        "end_notes": membership.end_notes,
-        "ended_by_id": membership.ended_by_id,
         "position": {
             "code": membership.position.code,
             "name_ar": membership.position.name_ar,
