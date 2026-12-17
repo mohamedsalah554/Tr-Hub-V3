@@ -89,13 +89,24 @@ The project owner approved the following lifecycle semantics on 2026-12-17. Thes
 ### Implementation boundary
 - These semantics are approved for documentation and future design. They do not authorize code changes, migrations, SQL, seed changes, RLS changes, or production operations. Those require separate scoped approval.
 
-## Open decision — explicit project-owner approval required
+## Approved decision — hybrid role-permission governance
 
-### Effective role-permission source
-- The current authorization implementation derives committee role permissions from static ROLE_BASELINES in backend/apps/iam/policy.py.
-- The RolePermission model exists, but its rows are not currently the active source used by permission resolution.
-- It remains undecided whether, and under what governance and validation rules, RolePermission should become the dynamic database-backed source of effective role permissions.
-- Until that decision is explicitly approved, preserve the current ROLE_BASELINES behavior. Do not switch authorization to database-driven role permissions, seed or edit role-permission rows as effective policy, or change approved permission outcomes.
+The project owner approved the hybrid model on 2026-12-17.
+
+- `ROLE_BASELINES` in `backend/apps/iam/policy.py` remains the immutable code-defined security baseline and guardrail for each committee role.
+- `RolePermission` becomes the approved database-backed mechanism for controlled role-permission customization, subject to explicit policy validation and authorization.
+- Database customization must remain within the role-specific permission envelope defined by code. It must never grant a permission outside that envelope, bypass a hard-coded restriction, or grant a never-grantable/structurally prohibited capability.
+- Platform Super Admin remains separately resolved and retains its approved full-catalog authority, subject to structural prohibitions. Committee Admins cannot customize Platform Super Admin permissions or platform security boundaries.
+- Every role-permission change must be authorized, validated, and recorded in Audit Log. Effective permissions must be resolved server-side; the frontend is not authoritative.
+- The existing resolver still uses `ROLE_BASELINES` only. The approved hybrid behavior is a target design, not a claim that database customization is already active.
+
+### Remaining policy details — approval required before implementation
+- Define the exact per-role customizable permission envelope and which baseline permissions are mandatory/non-removable.
+- Define whether customization is additive only or supports disabling optional baseline permissions, and how conflicting role assignments are resolved.
+- Define which committee role(s) may manage customizations, any approval workflow, and whether changes take effect immediately or require session refresh/revocation.
+- Define any expiry/review requirements for customized role-permission rows.
+
+Until these details are specified and implementation is separately approved, preserve current runtime behavior. Do not switch the resolver, seed effective role-permission rows, or change approved permission outcomes.
 
 ## Decision governance
 - Approved decisions above remain the baseline unless changed through an explicit project-owner decision.
