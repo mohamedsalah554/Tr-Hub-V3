@@ -668,7 +668,7 @@ class MemberRoleChangeView(APIView):
 
 class OrganizationalPositionsView(APIView):
     permission_classes = [IsAuthenticated, HasIAMPermission]
-    required_permission = "iam.positions.assign"
+    required_permission = "iam.positions.view"
 
     def get(self, request):
         positions = OrganizationalPosition.objects.filter(is_active=True).order_by(
