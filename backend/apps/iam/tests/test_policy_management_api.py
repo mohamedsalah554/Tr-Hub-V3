@@ -258,7 +258,7 @@ class HybridPermissionManagementAPITests(TestCase):
     def test_individual_allow_overrides_role_deny_and_is_audited(self):
         RolePermission.objects.create(
             role=Role.objects.get(code="MEMBER"),
-            permission=self._permission("planning.projects.view"),
+            permission=self._permission("surveys.forms.view"),
             effect="DENY",
             reason="Role-level restriction.",
             created_by=self.admin,
@@ -268,7 +268,7 @@ class HybridPermissionManagementAPITests(TestCase):
         response = self.client.post(
             f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/",
             {
-                "permission_code": "planning.projects.view",
+                "permission_code": "surveys.forms.view",
                 "effect": "ALLOW",
                 "reason": "Approved individual exception.",
             },
@@ -276,7 +276,7 @@ class HybridPermissionManagementAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 201)
         _, effective = get_user_iam_context(self.member)
-        self.assertIn("planning.projects.view", effective)
+        self.assertIn("surveys.forms.view", effective)
 
     def test_temporary_grant_requires_timezone_and_future_expiry(self):
         self._as(self.admin)
