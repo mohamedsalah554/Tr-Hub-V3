@@ -115,9 +115,9 @@ This section records the project owner's completed policy decisions. It supersed
 The hybrid authorization resolver, role-customization APIs, individual-grant APIs, role-change API, audit integration, and related migrations are implemented in merged PRs #32 and #33 (with membership end details in PR #34). CI verifies repository code and migration consistency only. No production migration, SQL/seed mutation, RLS change, deployment, or production operation is authorized by this documentation.
 
 
-## Position-list read authorization — open implementation issue
+## Position-list read authorization — resolved decision
 
-The current `GET /api/iam/positions/` endpoint is gated by `iam.positions.assign`, even though it is a read/list operation. `assign` authorizes making or changing a position assignment; `view` would authorize reading the available positions without write authority. A separate `iam.positions.view` permission has not been approved or added to the catalog. Keep the current behavior documented as an open issue; do not silently add a permission or change runtime authorization as part of this documentation reconciliation.
+The read/write distinction is approved and implemented. `GET /api/iam/positions/` requires `iam.positions.view`; account creation and organizational-position assignment continue to require `iam.positions.assign` (alongside `iam.accounts.create` where applicable). `DEPUTY_ADMIN` receives read-only position visibility by default, while `MEMBER` does not. The read permission does not confer any account-creation or position-assignment authority.
 
 ## Decision governance
 - Approved decisions above remain the baseline unless changed through an explicit project-owner decision.
