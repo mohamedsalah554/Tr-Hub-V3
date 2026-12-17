@@ -34,6 +34,7 @@ class PermissionResolverTests(SimpleTestCase):
     def test_admin_gets_committee_baseline_but_not_report_export(self):
         permissions = self.resolve(roles=("ADMIN",))
         self.assertIn("iam.roles.assign", permissions)
+        self.assertIn("iam.positions.view", permissions)
         self.assertIn("evaluation.annual_review.finalize", permissions)
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.delete", permissions)
