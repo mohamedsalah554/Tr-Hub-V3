@@ -120,7 +120,7 @@ class MemberAccountManagementAPITests(TestCase):
     def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
         self._as(self.admin)
         deactivate = self.client.post(
-            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(deactivate.status_code, 200)
 
@@ -307,7 +307,7 @@ class MemberAccountManagementAPITests(TestCase):
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         self._as(self.admin)
         response = self.client.post(
-            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 403)
         second_admin.refresh_from_db()
@@ -321,7 +321,7 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self._as(super_admin)
         response = self.client.post(
-            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 409)
         self.admin.refresh_from_db()
@@ -333,7 +333,7 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         response = self.client.post(
-            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
@@ -344,7 +344,7 @@ class MemberAccountManagementAPITests(TestCase):
         target = User.objects.get(username=self.member.username)
 
         missing = self.client.post(
-            f"/api/iam/accounts/{target.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{target.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(missing.status_code, 400)
         self.assertTrue(target.is_active)
@@ -428,7 +428,7 @@ class MemberAccountManagementAPITests(TestCase):
         target = User.objects.get(username=self.member.username)
         old_version = target.session_version
         response = self.client.post(
-            f"/api/iam/accounts/{target.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{target.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 200)
         target.refresh_from_db()
@@ -481,7 +481,7 @@ class MemberAccountManagementAPITests(TestCase):
     def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
         self._as(self.admin)
         deactivate = self.client.post(
-            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(deactivate.status_code, 200)
 
@@ -534,7 +534,7 @@ class MemberAccountManagementAPITests(TestCase):
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         self._as(self.admin)
         response = self.client.post(
-            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{second_admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 403)
         second_admin.refresh_from_db()
@@ -548,7 +548,7 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self._as(super_admin)
         response = self.client.post(
-            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 409)
         self.admin.refresh_from_db()
@@ -560,7 +560,7 @@ class MemberAccountManagementAPITests(TestCase):
         )
         self._membership(second_admin, "GOV_COORDINATOR", "ADMIN")
         response = self.client.post(
-            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {}, format="json"
+            f"/api/iam/accounts/{self.admin.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
         )
         self.assertEqual(response.status_code, 200)
         self.admin.refresh_from_db()
