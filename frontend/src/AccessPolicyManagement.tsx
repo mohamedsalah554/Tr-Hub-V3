@@ -12,7 +12,7 @@ const labels = {
   ar: {
     title: 'إدارة سياسات الصلاحيات', subtitle: 'تخصيص صلاحيات الأدوار وإدارة الاستثناءات الفردية وفق صلاحيات حسابك.',
     rolePolicy: 'تخصيص صلاحيات الأدوار', individual: 'الاستثناءات الفردية',
-    role: 'الدور', ADMIN: 'مسؤول اللجنة', DEPUTY_ADMIN: 'نائب مسؤول', MEMBER: 'عضو',
+    role: 'الدور', actions: 'الإجراءات', ADMIN: 'مسؤول اللجنة', DEPUTY_ADMIN: 'نائب مسؤول', MEMBER: 'عضو',
     baseline: 'ضمن الصلاحيات الأساسية', envelope: 'ضمن الحد المسموح للدور', customized: 'التخصيصات الحالية',
     permission: 'الصلاحية', effect: 'التأثير', allow: 'سماح (ALLOW)', deny: 'منع (DENY)',
     reason: 'سبب التعديل (إلزامي)', save: 'حفظ التخصيص', remove: 'إزالة وإعادة للوضع الأساسي',
@@ -33,7 +33,7 @@ const labels = {
   en: {
     title: 'Access Policy Management', subtitle: 'Customize role permissions and manage individual exceptions within your access level.',
     rolePolicy: 'Role Customizations', individual: 'Individual Grants',
-    role: 'Role', ADMIN: 'Committee Admin', DEPUTY_ADMIN: 'Deputy Admin', MEMBER: 'Member',
+    role: 'Role', actions: 'Actions', ADMIN: 'Committee Admin', DEPUTY_ADMIN: 'Deputy Admin', MEMBER: 'Member',
     baseline: 'In role baseline', envelope: 'Within role envelope', customized: 'Current customizations',
     permission: 'Permission', effect: 'Effect', allow: 'Allow (ALLOW)', deny: 'Deny (DENY)',
     reason: 'Reason (required)', save: 'Save customization', remove: 'Remove and restore baseline',
