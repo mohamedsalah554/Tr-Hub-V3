@@ -1,0 +1,315 @@
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from apps.auditlog.models import AuditEvent
+from apps.iam.authorization import get_user_iam_context
+from apps.iam.models import (
+    CommitteeMembership,
+    MembershipPermissionGrant,
+    MembershipRole,
+    OrganizationalPosition,
+    Permission,
+    Role,
+    RolePermission,
+)
+
+
+class HybridPermissionManagementAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = self._user("committee.admin")
+        self.deputy = self._user("committee.deputy")
+        self.member = self._user("committee.member")
+        self.other_admin = self._user("committee.admin2")
+        self.super_admin = User.objects.create_user(
+            username="platform.root",
+            password="Strong-platform-password-2026!",
+            is_platform_super_admin=True,
+        )
+        self.admin_membership = self._membership(self.admin, "CHAIR", "ADMIN")
+        self.deputy_membership = self._membership(self.deputy, "DEPUTY_CHAIR", "DEPUTY_ADMIN")
+        self.member_membership = self._membership(self.member, "MEMBER", "MEMBER")
+        self.other_admin_membership = self._membership(self.other_admin, "GOV_COORDINATOR", "ADMIN")
+
+    def _user(self, username):
+        return User.objects.create_user(
+            username=username,
+            password="Strong-test-password-2026!",
+        )
+
+    def _membership(self, user, position_code, role_code):
+        position, _ = OrganizationalPosition.objects.get_or_create(
+            code=position_code,
+            defaults={
+                "name_ar": position_code,
+                "name_en": position_code,
+                "sort_order": 1,
+            },
+        )
+        role, _ = Role.objects.get_or_create(
+            code=role_code,
+            defaults={"name_ar": role_code, "name_en": role_code},
+        )
+        membership = CommitteeMembership.objects.create(
+            user=user,
+            position=position,
+            status=CommitteeMembership.Status.ACTIVE,
+        )
+        MembershipRole.objects.create(membership=membership, role=role)
+        return membership
+
+    def _as(self, user):
+        self.client.force_authenticate(user=user)
+
+    def _permission(self, code):
+        return Permission.objects.get(code=code)
+
+    def test_committee_admin_can_customize_deputy_and_member_roles(self):
+        self._as(self.admin)
+        response = self.client.put(
+            "/api/iam/roles/MEMBER/permissions/planning.projects.view/",
+            {"effect": "ALLOW", "reason": "Approved for the member role."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        customization = RolePermission.objects.get(
+            role__code="MEMBER",
+            permission__code="planning.projects.view",
+        )
+        self.assertEqual(customization.effect, "ALLOW")
+        self.assertEqual(customization.created_by, self.admin)
+        self.assertEqual(customization.updated_by, self.admin)
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.role_permission.changed",
+            actor=self.admin,
+            target_id=str(customization.pk),
+        ).exists())
+
+    def test_committee_admin_cannot_customize_admin_role(self):
+        self._as(self.admin)
+        response = self.client.put(
+            "/api/iam/roles/ADMIN/permissions/planning.projects.manage/",
+            {"effect": "DENY", "reason": "Test denied."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(RolePermission.objects.filter(role__code="ADMIN").exists())
+
+    def test_platform_super_admin_can_customize_admin_role(self):
+        self._as(self.super_admin)
+        response = self.client.put(
+            "/api/iam/roles/ADMIN/permissions/planning.projects.manage/",
+            {"effect": "DENY", "reason": "Platform policy adjustment."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            RolePermission.objects.get(
+                role__code="ADMIN",
+                permission__code="planning.projects.manage",
+            ).effect,
+            "DENY",
+        )
+
+    def test_role_deny_is_removed_by_delete_and_audited(self):
+        role = Role.objects.get(code="MEMBER")
+        customization = RolePermission.objects.create(
+            role=role,
+            permission=self._permission("planning.projects.view"),
+            effect="ALLOW",
+            reason="Temporary role-wide access.",
+            created_by=self.admin,
+            updated_by=self.admin,
+        )
+        self._as(self.admin)
+        response = self.client.delete(
+            "/api/iam/roles/MEMBER/permissions/planning.projects.view/"
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(RolePermission.objects.filter(pk=customization.pk).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.role_permission.removed",
+            target_id=str(customization.pk),
+        ).exists())
+
+    def test_role_customization_requires_reason_and_envelope(self):
+        self._as(self.admin)
+        missing_reason = self.client.put(
+            "/api/iam/roles/MEMBER/permissions/planning.projects.view/",
+            {"effect": "ALLOW"},
+            format="json",
+        )
+        self.assertEqual(missing_reason.status_code, 400)
+        outside_envelope = self.client.put(
+            "/api/iam/roles/MEMBER/permissions/foundation.settings.manage/",
+            {"effect": "ALLOW", "reason": "Must be rejected."},
+            format="json",
+        )
+        self.assertEqual(outside_envelope.status_code, 400)
+
+    def test_committee_admin_can_grant_and_replace_non_admin_member_grant(self):
+        self._as(self.admin)
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        first = self.client.post(
+            url,
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Initial assignment.",
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post(
+            url,
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "DENY",
+                "reason": "Access withdrawn.",
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(
+            MembershipPermissionGrant.objects.filter(
+                membership=self.member_membership,
+                permission__code="planning.projects.view",
+                revoked_at__isnull=True,
+            ).count(),
+            1,
+        )
+        old = MembershipPermissionGrant.objects.get(pk=first.json()["id"])
+        self.assertIsNotNone(old.revoked_at)
+        self.assertEqual(second.json()["effect"], "DENY")
+
+    def test_committee_admin_cannot_grant_self_or_an_admin_membership(self):
+        self._as(self.admin)
+        own = self.client.post(
+            f"/api/iam/memberships/{self.admin_membership.pk}/permission-grants/",
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Self grant attempt.",
+            },
+            format="json",
+        )
+        self.assertEqual(own.status_code, 403)
+        other_admin = self.client.post(
+            f"/api/iam/memberships/{self.other_admin_membership.pk}/permission-grants/",
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Admin grant attempt.",
+            },
+            format="json",
+        )
+        self.assertEqual(other_admin.status_code, 403)
+
+    def test_only_platform_super_admin_can_manage_admin_membership_grants(self):
+        self._as(self.super_admin)
+        response = self.client.post(
+            f"/api/iam/memberships/{self.other_admin_membership.pk}/permission-grants/",
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Platform-approved exception.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_deputy_and_member_cannot_manage_individual_grants(self):
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        payload = {
+            "permission_code": "planning.projects.view",
+            "effect": "ALLOW",
+            "reason": "Unauthorized attempt.",
+        }
+        self._as(self.deputy)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
+        self._as(self.member)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
+
+    def test_member_grant_outside_envelope_and_mandatory_deny_are_rejected(self):
+        self._as(self.admin)
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        outside = self.client.post(
+            url,
+            {
+                "permission_code": "foundation.settings.manage",
+                "effect": "ALLOW",
+                "reason": "Outside member envelope.",
+            },
+            format="json",
+        )
+        self.assertEqual(outside.status_code, 400)
+        mandatory = self.client.post(
+            url,
+            {
+                "permission_code": "iam.access.view_own",
+                "effect": "DENY",
+                "reason": "Cannot deny mandatory access.",
+            },
+            format="json",
+        )
+        self.assertEqual(mandatory.status_code, 400)
+
+    def test_individual_allow_overrides_role_deny_and_is_audited(self):
+        RolePermission.objects.create(
+            role=Role.objects.get(code="MEMBER"),
+            permission=self._permission("planning.projects.view"),
+            effect="DENY",
+            reason="Role-level restriction.",
+            created_by=self.admin,
+            updated_by=self.admin,
+        )
+        self._as(self.admin)
+        response = self.client.post(
+            f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/",
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Approved individual exception.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        _, effective = get_user_iam_context(self.member)
+        self.assertIn("planning.projects.view", effective)
+
+    def test_temporary_grant_requires_timezone_and_future_expiry(self):
+        self._as(self.admin)
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        response = self.client.post(
+            url,
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Temporary access.",
+                "expires_at": "2026-01-01T00:00:00",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_grant_revoke_is_audited(self):
+        self._as(self.admin)
+        created = self.client.post(
+            f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/",
+            {
+                "permission_code": "planning.projects.view",
+                "effect": "ALLOW",
+                "reason": "Access for a specific task.",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        revoked = self.client.delete(
+            f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/{created.json()['id']}/"
+        )
+        self.assertEqual(revoked.status_code, 204)
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.permission_grant.revoked",
+            target_id=str(created.json()["id"]),
+        ).exists())
