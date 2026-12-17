@@ -17,8 +17,11 @@ def seed_position_view_permission(apps, schema_editor):
 
 
 def reverse_seed_position_view_permission(apps, schema_editor):
+    # Keep the catalog row if role customizations already reference it.
     Permission = apps.get_model("iam", "Permission")
-    Permission.objects.filter(code="iam.positions.view").delete()
+    RolePermission = apps.get_model("iam", "RolePermission")
+    if not RolePermission.objects.filter(permission__code="iam.positions.view").exists():
+        Permission.objects.filter(code="iam.positions.view").delete()
 
 
 class Migration(migrations.Migration):
