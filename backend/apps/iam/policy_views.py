@@ -236,15 +236,13 @@ class MembershipPermissionGrantListView(APIView):
             CommitteeMembership.objects.select_related("user", "position"),
             pk=membership_id,
         )
-        if not request.user.is_platform_super_admin and not (
-            _is_committee_admin(request.user)
-            and has_iam_permission(request.user, "iam.permissions.view")
+        if not request.user.is_platform_super_admin and not has_iam_permission(
+            request.user, "iam.permissions.view"
         ):
             return Response({"detail": "You cannot view member permission grants."}, status=403)
         rows = membership.permission_grants.select_related("permission").order_by("-granted_at")
         return Response({
             "membership_id": membership.pk,
-            "username": membership.user.username,
             "grants": [
                 {
                     "id": row.pk,
@@ -312,7 +310,6 @@ class MembershipPermissionGrantListView(APIView):
                     request=request,
                     metadata={
                         "membership_id": membership.pk,
-                        "username": membership.user.username,
                         "permission_code": permission.code,
                         "old_effect": old_effect,
                         "new_effect": effect,

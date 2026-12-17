@@ -231,6 +231,38 @@ class HybridPermissionManagementAPITests(TestCase):
         self._as(self.member)
         self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
 
+
+    def test_deputy_can_read_grants_but_cannot_manage_them(self):
+        MembershipPermissionGrant.objects.create(
+            membership=self.member_membership,
+            permission=self._permission("planning.projects.view"),
+            effect="ALLOW",
+            reason="Read-only grant visibility test.",
+            granted_by=self.admin,
+        )
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        self._as(self.deputy)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["membership_id"], self.member_membership.pk)
+        self.assertNotIn("username", response.json())
+        self.assertNotIn("username", response.json()["grants"][0])
+        payload = {
+            "permission_code": "planning.projects.view",
+            "effect": "ALLOW",
+            "reason": "Deputy must not create grants.",
+        }
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
+        grant_id = response.json()["grants"][0]["id"]
+        self.assertEqual(self.client.delete(f"{url}{grant_id}/").status_code, 403)
+
+    def test_member_cannot_read_other_members_grants(self):
+        self._as(self.member)
+        response = self.client.get(
+            f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_member_grant_outside_envelope_and_mandatory_deny_are_rejected(self):
         self._as(self.admin)
         url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
