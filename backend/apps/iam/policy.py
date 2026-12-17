@@ -123,31 +123,108 @@ ROLE_BASELINES = {
 }
 
 
+# Mandatory self-service access is invariant for every active committee role.
+MANDATORY_PERMISSIONS = SELF_SERVICE_PERMISSIONS
+
+# Code-defined upper bounds. These are intentionally narrower than the catalog
+# and remain the final guardrail for both role customizations and member grants.
+_PLATFORM_ONLY_PERMISSIONS = frozenset({
+    "foundation.security.manage",
+    "auditlog.configuration.manage",
+})
+_ADMIN_ENVELOPE = frozenset(PERMISSIONS) - NEVER_GRANTABLE - _PLATFORM_ONLY_PERMISSIONS - {"reports.export"}
+_DEPUTY_FORBIDDEN = frozenset({
+    "foundation.settings.manage",
+    "foundation.references.manage",
+    "foundation.security.manage",
+    "iam.accounts.create",
+    "iam.accounts.update",
+    "iam.accounts.activate",
+    "iam.accounts.deactivate",
+    "iam.memberships.manage",
+    "iam.positions.assign",
+    "iam.roles.assign",
+    "iam.permissions.grant",
+    "iam.sessions.revoke_all",
+    "iam.passwords.reset",
+    "auditlog.records.view",
+    "auditlog.configuration.manage",
+    "evaluation.annual_review.finalize",
+    "evaluation.annual_review.reopen",
+    "reports.export",
+})
+_DEPUTY_ENVELOPE = frozenset(PERMISSIONS) - NEVER_GRANTABLE - _DEPUTY_FORBIDDEN
+_MEMBER_ENVELOPE = frozenset({
+    *MANDATORY_PERMISSIONS,
+    "members.records.view",
+    "members.records.create",
+    "members.records.update",
+    "planning.annual_plans.view",
+    "planning.period_plans.view",
+    "planning.projects.view",
+    "planning.tasks.view_assigned",
+    "planning.tasks.manage_assigned",
+    "training.programs.view",
+    "training.registrations.view",
+    "training.attendance.view",
+    "training.attendance.manage",
+    "training.certificates.view",
+    "surveys.forms.view",
+    "surveys.responses.submit",
+    "surveys.responses.view_own",
+    "trainers.records.view",
+    "evaluation.assignments.view",
+    "evaluation.responses.submit_assigned",
+    "evaluation.responses.view_assigned",
+})
+ROLE_PERMISSION_ENVELOPES = {
+    "ADMIN": _ADMIN_ENVELOPE,
+    "DEPUTY_ADMIN": _DEPUTY_ENVELOPE,
+    "MEMBER": _MEMBER_ENVELOPE,
+}
+
+
+def _validate_role_customizations(role, customizations):
+    validated = []
+    for customization in customizations:
+        code = customization.get("code")
+        effect = customization.get("effect")
+        validate_permission_codes([code])
+        if effect not in {"ALLOW", "DENY"}:
+            raise ValueError(f"Invalid role customization effect for {code}: {effect!r}")
+        if code not in ROLE_PERMISSION_ENVELOPES[role]:
+            raise ValueError(f"Permission is outside the {role} role envelope: {code}")
+        if code in MANDATORY_PERMISSIONS:
+            raise ValueError(f"Mandatory permission cannot be customized: {code}")
+        if effect == "DENY" and code not in ROLE_BASELINES[role]:
+            raise ValueError(f"DENY is only valid for an optional baseline permission: {code}")
+        if code in NEVER_GRANTABLE or code in _PLATFORM_ONLY_PERMISSIONS:
+            raise ValueError(f"Permission is structurally restricted: {code}")
+        validated.append((code, effect))
+    return validated
+
+
 def resolve_permissions(
     *,
     is_authenticated,
     is_active,
     membership_status=None,
     roles=(),
+    role_customizations=(),
     grants=(),
     now=None,
     is_platform_super_admin=False,
 ):
-    """Return effective permission codes for one account.
+    """Resolve effective permissions from baseline, role policy, and member grants.
 
-    grants items are membership-level mappings with: code, effect
-    ('ALLOW'/'DENY'), optional expires_at and revoked_at. Explicit grants may
-    add non-restricted permissions to any committee membership; reports.export
-    remains ADMIN-only and requires an explicit grant for committee accounts.
-    Platform Super Admin is resolved separately through the explicit
-    is_platform_super_admin flag and is never represented as a committee role.
+    Role customizations are mappings with code/effect. Individual grants also
+    include optional expires_at/revoked_at. Resource scope remains an additional
+    mandatory API/object-permission check.
     """
     if not is_authenticated or not is_active:
         return frozenset()
 
-    # Platform Super Admin is a separate platform-level principal, not a
-    # committee role or membership. It receives the full catalog except
-    # permissions that are structurally impossible (for example audit deletion).
+    # Platform Super Admin remains a separate platform principal.
     if is_platform_super_admin:
         return frozenset(PERMISSIONS) - NEVER_GRANTABLE
 
@@ -159,50 +236,60 @@ def resolve_permissions(
     unknown_roles = role_set - set(ROLE_BASELINES)
     if unknown_roles:
         raise ValueError(f"Unknown IAM role(s): {', '.join(sorted(unknown_roles))}")
+    if len(role_set) > 1:
+        raise ValueError("A membership may have only one active committee role.")
 
-    for role in role_set:
-        effective.update(ROLE_BASELINES[role])
+    if not role_set:
+        return frozenset(effective)
+
+    role = next(iter(role_set))
+    effective.update(ROLE_BASELINES[role])
+
+    # Apply role-wide customizations within the immutable code-defined envelope.
+    for code, effect in _validate_role_customizations(role, role_customizations):
+        if effect == "ALLOW":
+            effective.add(code)
+        else:
+            effective.discard(code)
 
     current_time = now or datetime.now(timezone.utc)
     validated_grants = []
     for grant in grants:
-        code = grant.get("code")
-        validate_permission_codes([code])
-        if code in NEVER_GRANTABLE:
-            raise ValueError(f"Permission can never be granted: {code}")
-        if (
-            code in MEMBER_NON_GRANTABLE
-            and grant.get("effect") == "ALLOW"
-            and not (code == "reports.export" and "ADMIN" in set(roles))
-        ):
-            raise ValueError(f"Permission cannot be granted by this membership: {code}")
-        effect = grant.get("effect")
-        if effect not in {"ALLOW", "DENY"}:
-            raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
+        # Historical/revoked grants are inert and must not affect current authorization.
         if grant.get("revoked_at") is not None:
             continue
         expires_at = grant.get("expires_at")
         if expires_at is not None and expires_at <= current_time:
             continue
+
+        code = grant.get("code")
+        effect = grant.get("effect")
+        validate_permission_codes([code])
+        if effect not in {"ALLOW", "DENY"}:
+            raise ValueError(f"Invalid grant effect for {code}: {effect!r}")
+        if code in NEVER_GRANTABLE or code in _PLATFORM_ONLY_PERMISSIONS:
+            raise ValueError(f"Permission can never be granted: {code}")
+        if code in MANDATORY_PERMISSIONS and effect == "DENY":
+            raise ValueError(f"Mandatory permission cannot be denied: {code}")
+        if code != "reports.export" and code not in ROLE_PERMISSION_ENVELOPES[role]:
+            raise ValueError(f"Permission is outside the {role} role envelope: {code}")
+        if code == "reports.export" and role != "ADMIN":
+            raise ValueError("Report export is restricted to explicit ADMIN grants.")
         validated_grants.append((code, effect))
 
-    # Individual grants are attached to a membership, so they may add
-    # explicitly assigned operational permissions regardless of its role.
-    # Privileged actions remain restricted; reports.export is ADMIN-only.
+    # Individual grants take precedence over role customizations in either direction.
     for code, effect in validated_grants:
-        if effect == "ALLOW" and code not in MEMBER_NON_GRANTABLE:
-            if code != "reports.export" or "ADMIN" in role_set:
-                effective.add(code)
-
-    # Explicit DENY always wins over any role-derived or direct ALLOW.
-    for code, effect in validated_grants:
-        if effect == "DENY":
+        if effect == "ALLOW":
+            effective.add(code)
+        else:
             effective.discard(code)
 
-    # Re-apply non-bypassable restrictions after all grants.
+    # Mandatory permissions and hard restrictions are absolute guardrails.
+    effective.update(MANDATORY_PERMISSIONS)
     effective.difference_update(NEVER_GRANTABLE)
+    effective.difference_update(_PLATFORM_ONLY_PERMISSIONS)
     effective.discard("reports.export")
-    if "ADMIN" in role_set and any(
+    if role == "ADMIN" and any(
         code == "reports.export" and effect == "ALLOW"
         for code, effect in validated_grants
     ) and not any(
@@ -212,7 +299,6 @@ def resolve_permissions(
         effective.add("reports.export")
 
     return frozenset(effective)
-
 
 def has_permission(
     permission_code,

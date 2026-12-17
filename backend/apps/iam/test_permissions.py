@@ -149,8 +149,8 @@ class PermissionCatalogTests(SimpleTestCase):
                     )
                 )
 
-    def test_multiple_roles_combine_without_member_role_cancelling_admin(self):
-        self.assertTrue(
+    def test_multiple_active_roles_fail_closed(self):
+        self.assertFalse(
             has_permission(
                 "iam.roles.assign",
                 roles=[ADMIN, MEMBER],

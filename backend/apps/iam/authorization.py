@@ -1,6 +1,6 @@
 """Database-backed bridge from persisted IAM assignments to the canonical policy engine."""
 
-from apps.iam.models import CommitteeMembership
+from apps.iam.models import CommitteeMembership, RolePermission
 from apps.iam.policy import resolve_permissions
 
 
@@ -47,12 +47,21 @@ def get_user_iam_context(user):
             revoked_at__isnull=True, permission__is_active=True
         ).values("permission__code", "effect", "expires_at", "revoked_at")
     ]
+    role_customizations = [
+        {"code": item["permission__code"], "effect": item["effect"]}
+        for item in RolePermission.objects.filter(
+            role__code__in=roles,
+            role__is_active=True,
+            permission__is_active=True,
+        ).values("permission__code", "effect")
+    ]
     try:
         permissions = resolve_permissions(
             is_authenticated=True,
             is_active=True,
             membership_status=membership.status,
             roles=roles,
+            role_customizations=role_customizations,
             grants=grants,
         )
     except (TypeError, ValueError):
