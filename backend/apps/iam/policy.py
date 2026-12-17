@@ -6,7 +6,7 @@ checks at the API/object-permission layer.
 """
 from datetime import datetime, timezone
 
-from apps.iam.catalog import ADMIN_ONLY_RESTRICTED, NEVER_GRANTABLE, PERMISSIONS, validate_permission_codes
+from apps.iam.catalog import NEVER_GRANTABLE, PERMISSIONS, validate_permission_codes
 
 ACTIVE_MEMBERSHIP_STATUSES = frozenset({"ACTIVE"})
 SELF_SERVICE_PERMISSIONS = frozenset({
