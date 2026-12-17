@@ -31,7 +31,7 @@ The platform Super Admin is a platform-level identity and is not a committee mem
 
 The three committee positions mapped to `ADMIN` receive the same technical permissions. Their organizational positions remain distinct fields and must not be inferred from the role code.
 
-Multiple committee system roles per membership are supported where explicitly assigned. Platform Super Admin is not a committee role and is represented only by the platform-level account flag; it is never combined with or represented as a committee membership role.
+Exactly one active committee system role is allowed per membership at a time. A role change replaces the previous role and is audited; role permissions are not combined by union. Platform Super Admin is separate and is never represented as a committee membership role.
 
 ## 4. Permission rules
 
@@ -51,7 +51,7 @@ Multiple committee system roles per membership are supported where explicitly as
 - Effective permissions are resolved server-side from the role baseline and only those database customizations that pass the role-specific permission envelope and policy checks.
 - No database customization may grant permissions outside the role's code-defined envelope, override hard-coded restrictions, grant never-grantable capabilities, or alter Platform Super Admin authority.
 - Every customization must be performed by an authorized principal and recorded in Audit Log.
-- The exact customizable permission envelope, mandatory/non-removable permissions, add/remove semantics, authorized manager roles, and activation/session-refresh behavior remain policy details to define before implementation.
+- The detailed hybrid policy is approved in `docs/DECISIONS-BASELINE.md`: one role per membership; role-specific code-defined envelopes; ALLOW/DENY customization; four mandatory self-service permissions; manager authority; immediate effect; quarterly review; individual-grant precedence; and audit requirements.
 - Current runtime resolution still uses `ROLE_BASELINES`; the hybrid model is approved target behavior, not a statement that `RolePermission` is already active.
 
 ## 5. Provisioning and lifecycle
@@ -125,7 +125,7 @@ These are logical responsibilities, not a final table naming or migration commit
 - User-role assignment
 - Permission
 - Role-permission assignment, governed by the approved hybrid model: immutable code-defined role guardrails plus controlled database customizations
-- Optional direct user-permission grant (only if approved as necessary for member-specific assigned permissions)
+- Membership-specific ALLOW/DENY permission grant, with reason, actor, timestamp, optional expiry, replacement semantics, and audited history
 - Session/security event references for revocation and audit correlation
 
 The physical design must define uniqueness, foreign keys, active-state behavior, indexes, transaction boundaries, and the persisted semantics for controlled role customizations before migrations are written.
@@ -164,3 +164,36 @@ Permission checks must be tested at API level, including anonymous access, inact
 - Deactivation and credential changes revoke relevant sessions.
 - All authorization is enforced server-side and sensitive changes are auditable.
 - The logical design is approved. Any future production schema change still requires its own explicit database-operation approval and a reviewed migration.
+
+## Approved hybrid IAM policy — consolidated decision 2026-12-17
+
+This section records the project owner's completed policy decisions. It supersedes earlier statements in this document that these details remain open.
+
+### Role model and customization
+- Each committee membership has exactly one active committee role at a time: `ADMIN`, `DEPUTY_ADMIN`, or `MEMBER`. A role change replaces the previous role and is audited; roles are never combined by union.
+- `ROLE_BASELINES` is the immutable code-defined default and security guardrail. A separate code-defined Permission Envelope defines the maximum customizable permissions for each role.
+- `RolePermission` stores one active `ALLOW` or `DENY` customization per role/permission pair. `ALLOW` adds an optional permission within the role envelope, including one not present in the baseline. `DENY` disables an optional baseline permission. Removing a customization restores the original baseline behavior.
+- Mandatory permissions for every active committee role are: `iam.access.view_own`, `iam.passwords.change_own`, `members.profile.view_own`, and `members.profile.update_own`. They cannot be denied by role or individual customization.
+- Role envelopes are code-defined: ADMIN includes committee administration except platform-security and structural prohibitions; DEPUTY_ADMIN includes defined operational/management capabilities but excludes security administration and role/permission control; MEMBER is limited to member-level operational and self-service capabilities. No customization may exceed its envelope or bypass a hard restriction.
+- One active customization exists per role/permission. A change replaces the prior effect; history is retained in Audit Log. A deleted customization restores baseline behavior and does not erase audit history.
+
+### Authority to manage customizations and individual grants
+- Platform Super Admin manages customizations for all three committee roles and individual grants for any membership, subject to hard restrictions.
+- Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
+- Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
+- Deputy Admin and Member cannot manage role customizations or individual grants.
+- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
+- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+
+### Effective-permission precedence
+1. Authentication, account status, active membership, and other access prerequisites must pass.
+2. Mandatory permissions and hard/structural restrictions are absolute guardrails and cannot be overridden.
+3. Resolve the single role's `ROLE_BASELINES` and apply its `RolePermission` customization (`ALLOW` adds within envelope; `DENY` removes optional baseline access).
+4. Apply the membership's individual grant, which takes precedence over role customization in either direction: individual `ALLOW` may override a role `DENY` only when the permission is inside the role envelope and is not mandatory-prohibited; individual `DENY` blocks role-derived access.
+5. Apply record ownership, assignment, audience, confidentiality, and resource-scope checks.
+- No ALLOW at any layer bypasses mandatory restrictions, hard restrictions, inactive status, or object-level authorization.
+- Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
+
+### Implementation boundary
+These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
