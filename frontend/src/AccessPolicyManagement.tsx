@@ -91,6 +91,7 @@ export default function AccessPolicyManagement({ language, access, members }: {
   const [roleReason, setRoleReason] = useState('')
   const [selectedMembershipId, setSelectedMembershipId] = useState('')
   const [grantList, setGrantList] = useState<GrantList | null>(null)
+  const [grantEnvelope, setGrantEnvelope] = useState<string[]>([])
   const [grantLoading, setGrantLoading] = useState(false)
   const [grantPermission, setGrantPermission] = useState('')
   const [grantEffect, setGrantEffect] = useState<'ALLOW' | 'DENY'>('ALLOW')
@@ -145,15 +146,27 @@ export default function AccessPolicyManagement({ language, access, members }: {
 
   useEffect(() => { void loadPolicy() }, [loadPolicy])
   useEffect(() => { void loadGrants() }, [loadGrants])
+  useEffect(() => {
+    let active = true
+    if (!selectedRole || !canViewRoles) { setGrantEnvelope([]); return }
+    fetch('/api/iam/roles/' + selectedRole + '/permissions/', { credentials: 'include' })
+      .then(async response => {
+        if (!response.ok) throw await apiError(response, t.failed)
+        return response.json() as Promise<RolePolicy>
+      })
+      .then(data => { if (active) setGrantEnvelope(data.envelope) })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : t.failed) })
+    return () => { active = false }
+  }, [selectedRole, canViewRoles, t.failed])
 
   const selectedPermission = customizablePermissions.includes(permissionCode) ? permissionCode : ''
   const baselineHasPermission = Boolean(policy?.baseline.includes(selectedPermission))
   const availableGrantPermissions = useMemo(() => {
     if (!selectedMember?.membership?.role) return []
-    const roleEnvelope = policy?.role === selectedRole ? policy.envelope : []
+    const roleEnvelope = grantEnvelope
     return [...roleEnvelope, ...(selectedRole === 'ADMIN' ? ['reports.export'] : [])]
       .filter((code, index, all) => all.indexOf(code) === index)
-  }, [policy, selectedMember, selectedRole])
+  }, [grantEnvelope, selectedMember, selectedRole])
 
   const saveRoleCustomization = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -268,7 +281,7 @@ export default function AccessPolicyManagement({ language, access, members }: {
           </form>}
           <h5>{t.customized}</h5>
           {policy.customizations.length === 0 ? <p className="mm-empty">{t.noCustomizations}</p> : <div className="mm-policy-table-wrap"><table className="mm-table mm-policy-table">
-            <thead><tr><th>{t.permission}</th><th>{t.effect}</th><th>{t.reason}</th><th>{t.current}</th><th>{t.actionsLabel ?? t.reset}</th></tr></thead>
+            <thead><tr><th>{t.permission}</th><th>{t.effect}</th><th>{t.reason}</th><th>{t.current}</th><th>{t.actions}</th></tr></thead>
             <tbody>{policy.customizations.map(item => <tr key={item.permission_code}>
               <td><code>{item.permission_code}</code></td><td><span className={'mm-effect ' + item.effect.toLowerCase()}>{item.effect}</span></td>
               <td>{item.reason}</td><td>{policy.baseline.includes(item.permission_code) ? t.baselineAllow : t.optional}</td>
