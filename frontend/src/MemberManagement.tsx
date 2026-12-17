@@ -1,3 +1,4 @@
+import './MemberManagement.css'
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 type Language = 'ar' | 'en'
