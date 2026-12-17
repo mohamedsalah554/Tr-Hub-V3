@@ -162,18 +162,18 @@ The matrix describes the approved role model and the current implementation inte
 
 ## 7. Decisions and policy gates before final acceptance
 
-These are intentionally unresolved and must not be silently decided during implementation:
+The following policy and implementation gates must remain explicit; do not silently decide them during implementation:
 
 1. **Membership lifecycle — approved 2026-12-17:** implementation must follow the approved state/transition matrix (PENDING → ACTIVE/INACTIVE, ACTIVE → SUSPENDED/INACTIVE, SUSPENDED → ACTIVE/INACTIVE), preserve historical memberships and repeated suspension cycles, create a new membership on rejoining after INACTIVE, revoke sessions for SUSPENDED/INACTIVE, and avoid automatic inheritance of position/roles/grants on rejoining. The implementation remains pending.
-2. **Role permission source of truth:** current authorization uses `ROLE_BASELINES` in `backend/apps/iam/policy.py`. `RolePermission` exists as a model but is not currently used by the resolver. Decide whether to retain code-defined baselines or migrate to DB-driven role permissions. Do not implement either direction until approved.
+2. **Hybrid role-permission model — approved 2026-12-17:** `ROLE_BASELINES` remains the immutable code-defined security baseline and per-role guardrail; `RolePermission` is the approved database-backed mechanism for controlled customization within that guardrail. The current resolver still uses `ROLE_BASELINES` only; the hybrid behavior is not implemented. Before implementation, define the exact per-role customizable permission envelope, mandatory/non-removable permissions, add/remove semantics, authorized managers, audit requirements, and activation/session-refresh behavior. Database customization must never bypass hard-coded restrictions, grant outside the role envelope, or alter Platform Super Admin authority.
 3. **Position list authorization:** decide whether viewing active positions should use a read permission separate from `iam.positions.assign`.
-4. **Permission grant policy:** define which committee roles may grant/revoke permissions, the approval/audit requirements, and whether a grant may be time-bounded. Existing resolver restrictions remain unchanged until the policy is approved.
+4. **Permission grant policy:** define which committee roles may grant/revoke individual member permissions, the approval/audit requirements, and whether a grant may be time-bounded. Existing resolver restrictions remain unchanged until the policy is approved.
 
 ## 8. Recommended implementation order
 
 1. Close the permission-to-endpoint mapping gaps for the existing IAM APIs, beginning with the position-list permission semantics.
 2. Add missing role-by-role API tests for account actions, including failure/rollback and session revocation.
-3. Implement the now-approved membership lifecycle after design review and separate implementation/database authorization; separately decide the still-open permission source-of-truth question.
+3. Implement the now-approved membership lifecycle after design review and separate implementation/database authorization; define the approved hybrid role-permission customization policy, then implement it only after separate code/database approval.
 4. Implement role/grant management APIs only after their policy and audit requirements are approved.
 5. Complete Foundation settings/reference/security APIs and their authorization only after their product scope is approved.
 6. Add frontend automated tests and complete RTL/LTR, theme, responsive, and accessibility acceptance.
@@ -181,4 +181,4 @@ These are intentionally unresolved and must not be silently decided during imple
 
 ## 9. Scope and safety boundary
 
-This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. The membership lifecycle product decision is approved, but this matrix does not authorize implementation, schema changes, migrations, seed data, RLS, production database operations, or deployment. The RolePermission source-of-truth decision remains open.
+This assessment and matrix are documentation-only. No application code, database schema, migrations, seed data, RLS, production database, deployment configuration, or production data was changed. The membership lifecycle product decision is approved, but this matrix does not authorize implementation, schema changes, migrations, seed data, RLS, production database operations, or deployment. The hybrid RolePermission target model is approved; its detailed customization policy and implementation remain pending.
