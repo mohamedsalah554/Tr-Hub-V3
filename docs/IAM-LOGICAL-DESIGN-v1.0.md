@@ -118,7 +118,7 @@ These are logical responsibilities, not a final table naming or migration commit
 - Membership-specific ALLOW/DENY permission grant, with reason, actor, timestamp, optional expiry, replacement semantics, and audited history
 - Session/security event references for revocation and audit correlation
 
-The physical design must define uniqueness, foreign keys, active-state behavior, indexes, transaction boundaries, and the persisted semantics for controlled role customizations before migrations are written.
+The physical design and merged migrations define uniqueness, foreign keys, active-state behavior, indexes, transaction boundaries, and persisted semantics for controlled role customizations. Production migration state remains a separate verification item.
 
 ## 8. API capability boundaries
 
@@ -172,9 +172,9 @@ This section records the project owner's completed policy decisions. It supersed
 - Committee Admin manages role customizations for `DEPUTY_ADMIN` and `MEMBER` only. Customization of `ADMIN` is reserved to Platform Super Admin.
 - Committee Admin may grant/revoke individual permissions for other members, but cannot manage its own individual grants and cannot grant/revoke individual permissions for a member whose role is `ADMIN`. Those ADMIN-member grants are reserved to Platform Super Admin.
 - Deputy Admin and Member cannot manage role customizations or individual grants.
-- Individual grants require a mandatory reason and are audited with old/new effect, actor, and timestamp. A grant may be permanent or time-limited; a temporary grant must have an expiry and expires automatically. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
+- Individual grants require a mandatory reason and are audited when created, changed, or revoked. The API accepts optional timezone-aware `expires_at`; expired grants are ignored by authorization. No separate scheduled expiry workflow or expiry-specific audit event is included in the current scope. Only one active individual effect (`ALLOW` or `DENY`) may exist per membership/permission pair; a new effect replaces the previous one.
 - Role customizations and individual grants take effect immediately for new authorization decisions after successful validation and save. No second approval is required. Permission evaluation is server-side; frontend state is never authoritative.
-- Role customizations do not expire automatically. Management receives a review reminder every three months; delayed review does not disable permissions. Creation/last-modification metadata and review outcome are retained, with the review recorded in Audit Log.
+- Role customizations do not expire automatically. A quarterly review reminder, review workflow, and review-outcome audit process are not part of the currently approved scope.
 
 ### Effective-permission precedence
 1. Authentication, account status, active membership, and other access prerequisites must pass.
@@ -186,4 +186,4 @@ This section records the project owner's completed policy decisions. It supersed
 - Platform Super Admin remains a separate platform identity, not a committee role or membership, and retains its approved authority subject to structural prohibitions.
 
 ### Implementation boundary
-These are approved target semantics, not a claim that the current resolver or schema already implements them. The current resolver uses `ROLE_BASELINES` and membership grants; `RolePermission` is not yet applied by the resolver. Implementation, migrations, SQL, seed changes, RLS changes, deployment, and production operations require separate scoped approval.
+These authorization semantics are implemented in merged Backend code: the server-side resolver applies `ROLE_BASELINES`, code-defined role envelopes, `RolePermission`, and membership-specific grants. Role-customization, individual-grant, and role-transition APIs are present with audit integration. Migrations are merged in repository history; production migration state is not verified or authorized by this document.
