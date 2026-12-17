@@ -37,6 +37,7 @@ Status: **Approved v1.0 — approved by the project owner.** The permission code
 | `iam.accounts.deactivate` | إيقاف الحساب | Deactivate account | Yes |
 | `iam.memberships.view` | عرض عضويات اللجنة | View committee memberships | No |
 | `iam.memberships.manage` | إدارة عضويات اللجنة | Manage committee memberships | Yes |
+| `iam.positions.view` | عرض المناصب التنظيمية | View organizational positions | No |
 | `iam.positions.assign` | تعيين المنصب التنظيمي | Assign organizational position | Yes |
 | `iam.roles.view` | عرض الأدوار | View system roles | No |
 | `iam.roles.assign` | تعيين أو سحب الأدوار | Assign or revoke roles | Yes |
