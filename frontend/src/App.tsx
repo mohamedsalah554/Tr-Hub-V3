@@ -49,6 +49,7 @@ async function getCsrfToken(): Promise<string> {
 
 export default function App() {
   const [language, setLanguage] = useState<Language>('ar')
+  const [activeView, setActiveView] = useState<'home' | 'members'>('home')
   const [user, setUser] = useState<User | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -255,9 +256,13 @@ export default function App() {
             <button className="password-logout" type="button" onClick={() => void handleLogout()} disabled={signingOut}>{t.signout}</button>
           </form>
         </section>
+      ) : activeView === 'members' ? (
+        <section className="dashboard-view member-management-page">
+          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{language === 'ar' ? 'إدارة الأعضاء والصلاحيات' : 'Member & Access Management'}</h1><p>{language === 'ar' ? 'إدارة مستقلة لحسابات أعضاء اللجنة وصلاحيات الوصول.' : 'A dedicated workspace for committee accounts and access.'}</p></div><div className="mm-heading-actions"><button className="language-button" type="button" onClick={() => setActiveView('home')}>{language === 'ar' ? 'العودة للرئيسية' : 'Back to dashboard'}</button><button className="language-button" type="button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div></div>
+        </section>
       ) : (
         <section className="dashboard-view">
-          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.welcome}</h1><p>{t.description}</p></div><button className="language-button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div>
+          <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.welcome}</h1><p>{t.description}</p></div><div className="mm-heading-actions"><button className="language-button" type="button" onClick={() => setActiveView('members')}>{language === 'ar' ? 'إدارة الأعضاء والصلاحيات' : 'Member management'}</button><button className="language-button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div></div>
           {error && <p className="login-error" role="alert">{error}</p>}
           <div className="signed-in-card"><span className="signed-avatar">{user.username.slice(0, 1).toUpperCase()}</span><div><strong>{user.display_name}</strong><small>{user.is_platform_super_admin ? 'Platform Super Admin' : 'Authenticated user'}</small></div><span className="signed-status">SESSION ACTIVE</span></div>
           {user.is_platform_super_admin && <section className="login-card bootstrap-card">
