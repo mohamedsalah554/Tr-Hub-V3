@@ -1,6 +1,6 @@
 # TR Hub V3 — Implementation Roadmap
 
-**Status:** Approved delivery roadmap; reconciled with merged implementation and the Master Project Baseline  
+**Status:** Approved delivery roadmap; reconciled through merged PR #30 and the Master Project Baseline  
 **Last reconciled:** 2026-12-17  
 **Authoritative scope/status reference:** [Master Project Baseline v1.0](TR-HUB-V3-MASTER-BASELINE-v1.0.md)  
 **Repository baseline:** `main` at `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (merged PR #30)
