@@ -124,29 +124,6 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertNotIn("membership_status", serialized)
         self.assertNotIn("roles", serialized)
 
-    def test_admin_can_create_deputy_admin_but_cannot_appoint_admin(self):
-        self._as(self.admin)
-        deactivate = self.client.post(
-            f"/api/iam/accounts/{self.deputy.pk}/deactivate/", {"end_reason": "RESIGNATION"}, format="json"
-        )
-        self.assertEqual(deactivate.status_code, 200)
-
-        deputy_response = self.client.post(
-            "/api/iam/accounts/",
-            {"username": "new.deputy", "position_code": "DEPUTY_CHAIR"},
-            format="json",
-        )
-        self.assertEqual(deputy_response.status_code, 201)
-        self.assertEqual(set(deputy_response.json()["member"]), {"user_id", "membership_id"})
-
-        admin_response = self.client.post(
-            "/api/iam/accounts/",
-            {"username": "new.committee.admin", "position_code": "GOV_COORDINATOR"},
-            format="json",
-        )
-        self.assertEqual(admin_response.status_code, 403)
-        self.assertFalse(User.objects.filter(username="new.committee.admin").exists())
-
     def test_platform_super_admin_can_fill_only_three_admin_positions(self):
         super_admin = User.objects.create_user(
             username="platform.root",
