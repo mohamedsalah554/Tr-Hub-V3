@@ -39,6 +39,10 @@ class MembershipListAPITests(TestCase):
         MembershipRole.objects.create(membership=membership, role=role)
         return membership
 
+    def _create_additional_members(self, count):
+        for index in range(count):
+            self._create_member(f"iam.pagination.{index}", "MEMBER", "MEMBER")
+
     def _as(self, membership):
         self.client.force_authenticate(user=membership.user)
 
@@ -85,11 +89,31 @@ class MembershipListAPITests(TestCase):
             self.client.get("/api/iam/memberships/?ordering=username").status_code, 400
         )
 
-    def test_membership_list_page_size_is_capped_at_one_hundred(self):
+    def test_membership_list_uses_twenty_results_by_default(self):
+        self._create_additional_members(21)
+        self._as(self.admin)
+        response = self.client.get("/api/iam/memberships/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 25)
+        self.assertEqual(len(response.json()["results"]), 20)
+        self.assertIsNotNone(response.json()["next"])
+
+    def test_membership_list_caps_page_size_at_one_hundred_with_more_than_one_hundred_rows(self):
+        self._create_additional_members(101)
         self._as(self.admin)
         response = self.client.get("/api/iam/memberships/?page_size=500")
         self.assertEqual(response.status_code, 200)
-        self.assertLessEqual(len(response.json()["results"]), 100)
+        payload = response.json()
+        self.assertEqual(payload["count"], 105)
+        self.assertEqual(len(payload["results"]), 100)
+        self.assertIsNotNone(payload["next"])
+
+    def test_zero_page_size_falls_back_to_default_without_crashing(self):
+        self._create_additional_members(21)
+        self._as(self.admin)
+        response = self.client.get("/api/iam/memberships/?page_size=0")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["results"]), 20)
 
     def test_accounts_and_memberships_read_permissions_are_independent(self):
         # ADMIN retains account-list access while an explicit role DENY removes membership-list access.
