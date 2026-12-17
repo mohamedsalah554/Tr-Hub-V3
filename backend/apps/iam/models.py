@@ -137,7 +137,7 @@ class RolePermission(models.Model):
     role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="permission_links")
     permission = models.ForeignKey(Permission, on_delete=models.PROTECT, related_name="role_links")
     effect = models.CharField(max_length=8, choices=Effect.choices, default=Effect.ALLOW)
-    reason = models.TextField(default="Legacy role permission customization")
+    reason = models.TextField()
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
