@@ -33,6 +33,7 @@ MEMBER_NON_GRANTABLE = frozenset({
     "iam.passwords.reset",
     "foundation.security.manage",
     "auditlog.configuration.manage",
+    "auditlog.records.view",
     "evaluation.annual_review.finalize",
     "evaluation.annual_review.reopen",
     "reports.export",
@@ -40,9 +41,10 @@ MEMBER_NON_GRANTABLE = frozenset({
 
 
 def _admin_baseline():
-    # General ADMIN baseline includes privileged committee administration.
-    # General report export is intentionally never inherited.
-    return frozenset(PERMISSIONS) - NEVER_GRANTABLE - {"reports.export"}
+    # ADMIN manages committee operations, but does not control platform
+    # security configuration. Report export remains explicit-grant only.
+    platform_only = {"foundation.security.manage", "auditlog.configuration.manage"}
+    return frozenset(PERMISSIONS) - NEVER_GRANTABLE - platform_only - {"reports.export"}
 
 
 def _deputy_admin_baseline():
@@ -129,17 +131,25 @@ def resolve_permissions(
     roles=(),
     grants=(),
     now=None,
+    is_platform_super_admin=False,
 ):
     """Return effective permission codes for one account.
 
     grants items are membership-level mappings with: code, effect
     ('ALLOW'/'DENY'), optional expires_at and revoked_at. Explicit grants may
     add non-restricted permissions to any committee membership; reports.export
-    remains ADMIN-only and requires an explicit grant. Super Admin is
-    deliberately not a committee role or bypass.
+    remains ADMIN-only and requires an explicit grant for committee accounts.
+    Platform Super Admin is resolved separately through the explicit
+    is_platform_super_admin flag and is never represented as a committee role.
     """
     if not is_authenticated or not is_active:
         return frozenset()
+
+    # Platform Super Admin is a separate platform-level principal, not a
+    # committee role or membership. It receives the full catalog except
+    # permissions that are structurally impossible (for example audit deletion).
+    if is_platform_super_admin:
+        return frozenset(PERMISSIONS) - NEVER_GRANTABLE
 
     effective = set(SELF_SERVICE_PERMISSIONS)
     if membership_status not in ACTIVE_MEMBERSHIP_STATUSES:

@@ -41,6 +41,16 @@ class PermissionResolverTests(SimpleTestCase):
     def test_all_admin_positions_map_to_same_role_baseline(self):
         self.assertEqual(ROLE_BASELINES["ADMIN"], ROLE_BASELINES["ADMIN"])
 
+    def test_admin_has_committee_control_but_not_platform_security_controls(self):
+        permissions = self.resolve(roles=("ADMIN",))
+        self.assertIn("foundation.settings.manage", permissions)
+        self.assertIn("iam.accounts.create", permissions)
+        self.assertIn("iam.permissions.grant", permissions)
+        self.assertNotIn("foundation.security.manage", permissions)
+        self.assertNotIn("auditlog.configuration.manage", permissions)
+        self.assertNotIn("reports.export", permissions)
+
+
     def test_deputy_gets_operational_access_not_privileged_controls(self):
         permissions = self.resolve(roles=("DEPUTY_ADMIN",))
         self.assertIn("planning.projects.manage", permissions)
@@ -54,6 +64,13 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("evaluation.annual_review.finalize", permissions)
         self.assertNotIn("reports.export", permissions)
         self.assertNotIn("auditlog.records.view", permissions)
+
+    def test_deputy_cannot_be_granted_full_audit_access(self):
+        with self.assertRaises(ValueError):
+            self.resolve(
+                roles=("DEPUTY_ADMIN",),
+                grants=[{"code": "auditlog.records.view", "effect": "ALLOW"}],
+            )
 
     def test_deputy_baseline_does_not_auto_inherit_catalog_additions(self):
         permissions = ROLE_BASELINES["DEPUTY_ADMIN"]
@@ -80,6 +97,7 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertTrue(expected.issubset(permissions))
         self.assertNotIn("members.records.view", permissions)
         self.assertNotIn("planning.projects.view", permissions)
+        self.assertNotIn("auditlog.records.view", permissions)
 
     def test_member_allow_grant_adds_only_explicit_permission(self):
         permissions = self.resolve(
@@ -121,6 +139,7 @@ class PermissionResolverTests(SimpleTestCase):
         from apps.iam.permissions import ADMIN_ONLY_RESTRICTED
 
         self.assertEqual(MEMBER_NON_GRANTABLE, ADMIN_ONLY_RESTRICTED)
+        self.assertIn("auditlog.records.view", MEMBER_NON_GRANTABLE)
 
     def test_member_can_receive_explicitly_assignable_permissions(self):
         for code in (
@@ -146,7 +165,7 @@ class PermissionResolverTests(SimpleTestCase):
         self.assertNotIn("reports.export", permissions)
 
     def test_member_cannot_grant_privileged_or_report_export_permissions(self):
-        for code in ("iam.roles.assign", "iam.permissions.grant", "reports.export"):
+        for code in ("iam.roles.assign", "iam.permissions.grant", "auditlog.records.view", "reports.export"):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 self.resolve(
                     roles=("MEMBER",),
@@ -290,16 +309,42 @@ class PermissionEngineParityTests(SimpleTestCase):
             )
         )
 
-    def test_super_admin_is_not_granted_committee_access_by_legacy_facade(self):
+    def test_super_admin_uses_independent_platform_override_in_legacy_facade(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
 
-        self.assertFalse(
+        self.assertTrue(
             legacy_has_permission(
                 "foundation.settings.manage",
-                roles=("ADMIN",),
                 is_platform_super_admin=True,
+                membership_is_active=False,
             )
         )
+        self.assertTrue(
+            legacy_has_permission(
+                "reports.export",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertFalse(
+            legacy_has_permission(
+                "auditlog.records.delete",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+
+    def test_platform_super_admin_gets_full_catalog_except_hard_denies(self):
+        from apps.iam.catalog import PERMISSIONS, NEVER_GRANTABLE
+
+        permissions = self.resolve(
+            membership_status=None,
+            roles=(),
+            is_platform_super_admin=True,
+        )
+        self.assertEqual(permissions, frozenset(PERMISSIONS) - NEVER_GRANTABLE)
+        self.assertIn("reports.export", permissions)
+        self.assertNotIn("auditlog.records.delete", permissions)
 
     def test_explicit_report_export_requires_admin_approval_in_both_apis(self):
         from apps.iam.permissions import has_permission as legacy_has_permission
@@ -327,3 +372,12 @@ class PermissionEngineParityTests(SimpleTestCase):
                 member_grants={"planning.projects.manage": "DENY"},
             )
         )
+
+    def test_admin_has_committee_control_but_not_platform_security_controls(self):
+        permissions = self.resolve(roles=("ADMIN",))
+        self.assertIn("foundation.settings.manage", permissions)
+        self.assertIn("iam.accounts.create", permissions)
+        self.assertIn("iam.permissions.grant", permissions)
+        self.assertNotIn("foundation.security.manage", permissions)
+        self.assertNotIn("auditlog.configuration.manage", permissions)
+        self.assertNotIn("reports.export", permissions)

@@ -18,7 +18,7 @@ class PermissionCatalogTests(SimpleTestCase):
 
     def test_admin_has_committee_administration_permissions(self):
         self.assertTrue(has_permission("iam.roles.assign", roles=[ADMIN]))
-        self.assertTrue(has_permission("foundation.security.manage", roles=[ADMIN]))
+        self.assertFalse(has_permission("foundation.security.manage", roles=[ADMIN]))
 
     def test_deputy_admin_can_manage_operational_projects(self):
         self.assertTrue(has_permission("planning.projects.manage", roles=[DEPUTY_ADMIN]))
@@ -97,12 +97,26 @@ class PermissionCatalogTests(SimpleTestCase):
             )
         )
 
-    def test_platform_super_admin_is_not_implicitly_a_committee_member(self):
-        self.assertFalse(
+    def test_platform_super_admin_has_platform_override_without_committee_role(self):
+        self.assertTrue(
             has_permission(
                 "foundation.settings.manage",
-                roles=[ADMIN],
                 is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertTrue(
+            has_permission(
+                "reports.export",
+                is_platform_super_admin=True,
+                membership_is_active=False,
+            )
+        )
+        self.assertFalse(
+            has_permission(
+                "auditlog.records.delete",
+                is_platform_super_admin=True,
+                membership_is_active=False,
             )
         )
 

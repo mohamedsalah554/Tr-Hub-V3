@@ -19,6 +19,7 @@ const copy = {
     passwordMismatch: 'كلمتا المرور الجديدتان غير متطابقتين.', passwordMinLength: 'يجب ألا تقل كلمة المرور عن 12 حرفاً.',
     changePasswordFailed: 'تعذر تغيير كلمة المرور. راجع البيانات وحاول مرة أخرى.',
     passwordHint: 'استخدم 12 حرفاً على الأقل، ويفضل مزيجاً من الحروف والأرقام والرموز.',
+    bootstrapTitle: 'تأسيس أول مسؤول للجنة', bootstrapSubtitle: 'أنشئ حساب أول Committee Admin وحدد منصبه. كلمة المرور المؤقتة ستظهر مرة واحدة فقط.', bootstrapUsername: 'اسم المستخدم', bootstrapPosition: 'المنصب القيادي', bootstrapSubmit: 'إنشاء أول مسؤول', bootstrapWorking: 'جارٍ إنشاء الحساب...', bootstrapDone: 'تم تأسيس أول مسؤول للجنة بالفعل.', bootstrapPassword: 'كلمة المرور المؤقتة — احفظها الآن', bootstrapError: 'تعذر تأسيس الحساب. راجع البيانات وحاول مرة أخرى.', bootstrapLoading: 'جارٍ التحقق من حالة التأسيس...', bootstrapCopy: 'انسخ كلمة المرور واحفظها في مكان آمن؛ لن تظهر مرة أخرى.',
   },
   en: {
     eyebrow: 'TR HUB · VERSION 3', title: 'Welcome back', subtitle: 'Sign in to the Training & Development workspace.',
@@ -34,6 +35,7 @@ const copy = {
     passwordMismatch: 'The new passwords do not match.', passwordMinLength: 'Password must be at least 12 characters.',
     changePasswordFailed: 'Could not change the password. Check the details and try again.',
     passwordHint: 'Use at least 12 characters, preferably a mix of letters, numbers, and symbols.',
+    bootstrapTitle: 'Set up the first committee administrator', bootstrapSubtitle: 'Create the first Committee Admin account and assign its leadership position. The temporary password is shown once.', bootstrapUsername: 'Username', bootstrapPosition: 'Leadership position', bootstrapSubmit: 'Create first administrator', bootstrapWorking: 'Creating account...', bootstrapDone: 'The first Committee Admin has already been set up.', bootstrapPassword: 'Temporary password — save it now', bootstrapError: 'Could not create the account. Check the details and try again.', bootstrapLoading: 'Checking setup status...', bootstrapCopy: 'Copy and store this password securely. It will not be shown again.',
   },
 }
 
@@ -58,6 +60,12 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [bootstrapStatus, setBootstrapStatus] = useState<{ bootstrapped: boolean; positions: { code: string; name_ar: string; name_en: string }[] } | null>(null)
+  const [bootstrapUsername, setBootstrapUsername] = useState('')
+  const [bootstrapPosition, setBootstrapPosition] = useState('CHAIR')
+  const [bootstrapSubmitting, setBootstrapSubmitting] = useState(false)
+  const [bootstrapError, setBootstrapError] = useState('')
+  const [bootstrapPassword, setBootstrapPassword] = useState('')
   const { theme, toggleTheme } = useTheme()
   const t = copy[language]
   const themeLabel = theme === 'dark'
@@ -77,6 +85,39 @@ export default function App() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+
+
+  useEffect(() => {
+    if (!user?.is_platform_super_admin) { setBootstrapStatus(null); return }
+    let active = true
+    fetch('/api/iam/committee-admin/bootstrap/', { credentials: 'include' })
+      .then(async response => { if (!response.ok) throw new Error('Bootstrap status unavailable'); return response.json() })
+      .then(data => { if (active) { setBootstrapStatus(data); if (data.positions?.length) setBootstrapPosition(data.positions[0].code) } })
+      .catch(() => { if (active) setBootstrapError(t.bootstrapError) })
+    return () => { active = false }
+  }, [user?.is_platform_super_admin])
+
+  const handleBootstrap = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBootstrapError('')
+    setBootstrapPassword('')
+    if (!bootstrapUsername.trim() || !bootstrapPosition) { setBootstrapError(t.bootstrapError); return }
+    setBootstrapSubmitting(true)
+    try {
+      const csrfToken = await getCsrfToken()
+      const response = await fetch('/api/iam/committee-admin/bootstrap/', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ username: bootstrapUsername.trim(), position_code: bootstrapPosition }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : t.bootstrapError)
+      setBootstrapPassword(data.temporary_password as string)
+      setBootstrapStatus(current => current ? { ...current, bootstrapped: true } : current)
+      setBootstrapUsername('')
+    } catch (cause) { setBootstrapError(cause instanceof Error ? cause.message : t.bootstrapError) }
+    finally { setBootstrapSubmitting(false) }
+  }
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -218,6 +259,21 @@ export default function App() {
           <div className="dashboard-welcome"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.welcome}</h1><p>{t.description}</p></div><button className="language-button" onClick={() => void handleLogout()} disabled={signingOut}>{signingOut ? (language === 'ar' ? 'جارٍ تسجيل الخروج...' : 'Signing out...') : t.signout}</button></div>
           {error && <p className="login-error" role="alert">{error}</p>}
           <div className="signed-in-card"><span className="signed-avatar">{user.username.slice(0, 1).toUpperCase()}</span><div><strong>{user.display_name}</strong><small>{user.is_platform_super_admin ? 'Platform Super Admin' : 'Authenticated user'}</small></div><span className="signed-status">SESSION ACTIVE</span></div>
+          {user.is_platform_super_admin && <section className="login-card bootstrap-card">
+            <div className="login-card-heading"><span className="login-icon">✦</span><div><h2>{t.bootstrapTitle}</h2><p>{t.eyebrow}</p></div></div>
+            <p className="bootstrap-subtitle">{t.bootstrapSubtitle}</p>
+            {!bootstrapStatus ? <p className={bootstrapError ? 'login-error' : 'password-hint'} role={bootstrapError ? 'alert' : undefined}>{bootstrapError || t.bootstrapLoading}</p> : bootstrapStatus.bootstrapped ? <p className="bootstrap-complete">{t.bootstrapDone}</p> : <form onSubmit={handleBootstrap}>
+              <label htmlFor="bootstrap-username">{t.bootstrapUsername}</label>
+              <input id="bootstrap-username" value={bootstrapUsername} onChange={event => setBootstrapUsername(event.target.value)} autoComplete="off" required />
+              <label htmlFor="bootstrap-position">{t.bootstrapPosition}</label>
+              <select id="bootstrap-position" value={bootstrapPosition} onChange={event => setBootstrapPosition(event.target.value)} required>
+                {bootstrapStatus.positions.map(position => <option key={position.code} value={position.code}>{language === 'ar' ? position.name_ar : position.name_en}</option>)}
+              </select>
+              {bootstrapError && <p className="login-error" role="alert">{bootstrapError}</p>}
+              <button className="login-submit" type="submit" disabled={bootstrapSubmitting || !bootstrapStatus.positions.length}>{bootstrapSubmitting ? t.bootstrapWorking : t.bootstrapSubmit}<span>←</span></button>
+            </form>}
+            {bootstrapPassword && <div className="bootstrap-secret"><strong>{t.bootstrapPassword}</strong><code>{bootstrapPassword}</code><p>{t.bootstrapCopy}</p></div>}
+          </section>}
           <div className="coming-soon"><span>✦</span><h2>{language === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'You are signed in'}</h2><p>{language === 'ar' ? 'سيتم استكمال وحدات لوحة التحكم وربطها بصلاحيات الحساب في المراحل التالية.' : 'The dashboard modules and account permissions will be connected in the next stages.'}</p></div>
         </section>
       )}
