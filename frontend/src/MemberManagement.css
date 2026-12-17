@@ -67,3 +67,38 @@
 }
 
 .member-management-page .member-management{margin-top:8px}
+
+
+.mm-policy{display:grid;gap:16px;margin-top:24px;padding-top:22px;border-top:1px solid var(--theme-border)}
+.mm-policy-heading h3{margin:0;color:var(--theme-heading);font-size:20px}
+.mm-policy-heading p{margin:6px 0 0;color:var(--theme-muted);font-size:11px;line-height:1.8}
+.mm-policy-panel{min-width:0;padding:17px;border:1px solid var(--theme-border);border-radius:14px;background:var(--theme-surface)}
+.mm-policy-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.mm-policy-panel-heading h4{margin:0;color:var(--theme-heading);font-size:15px}
+.mm-policy-panel-heading label{display:flex;align-items:center;gap:8px;color:var(--theme-muted);font-size:11px}
+.mm-policy-panel-heading select,.mm-policy-form select,.mm-policy-form input,.mm-policy-form textarea{min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--theme-border);border-radius:8px;background:var(--theme-input);color:var(--theme-text);font:500 11px inherit}
+.mm-policy-meta{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.mm-policy-meta span{padding:6px 9px;border-radius:7px;background:var(--theme-surface-soft);color:var(--theme-muted);font-size:10px}
+.mm-policy-hint{padding:9px 11px;border-radius:8px;background:var(--theme-surface-soft);color:var(--theme-muted);font-size:11px}
+.mm-policy-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,1fr);gap:10px;align-items:end;margin:12px 0 18px;padding:13px;border:1px solid var(--theme-border);border-radius:10px;background:var(--theme-surface-soft)}
+.mm-policy-form label{display:flex;flex-direction:column;gap:6px;color:var(--theme-muted);font-size:10px;font-weight:700}
+.mm-policy-form label:nth-child(3){grid-column:1/-1}
+.mm-policy-form textarea{resize:vertical;min-height:60px}
+.mm-policy-form button{justify-self:start}
+.mm-policy-panel h5{margin:16px 0 9px;color:var(--theme-heading);font-size:12px}
+.mm-policy-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--theme-border);border-radius:10px}
+.mm-policy-table{min-width:760px}
+.mm-policy-table td code{font:600 10px ui-monospace,monospace;overflow-wrap:anywhere}
+.mm-policy-table td{max-width:280px;overflow-wrap:anywhere}
+.mm-effect{display:inline-flex;padding:5px 8px;border-radius:6px;font:700 9px ui-monospace,monospace}
+.mm-effect.allow{background:#23876518;color:var(--theme-success)}
+.mm-effect.deny{background:#c34e4e18;color:var(--theme-danger)}
+.mm-policy-notice{padding:9px 11px;border-radius:8px;background:var(--theme-surface-soft);color:var(--theme-success);font-size:11px}
+@media(max-width:700px){
+ .mm-policy-panel{padding:13px}
+ .mm-policy-panel-heading{align-items:stretch;flex-direction:column}
+ .mm-policy-panel-heading label{align-items:stretch;flex-direction:column}
+ .mm-policy-panel-heading select{width:100%}
+ .mm-policy-form{grid-template-columns:1fr}
+ .mm-policy-form label:nth-child(3){grid-column:auto}
+}

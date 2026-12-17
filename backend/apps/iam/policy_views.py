@@ -264,6 +264,11 @@ class MembershipPermissionGrantListView(APIView):
         )
         if not _can_manage_member_grant(request.user, membership):
             return Response({"detail": "You cannot manage grants for this membership."}, status=403)
+        if membership.status != CommitteeMembership.Status.ACTIVE or not membership.user.is_active:
+            return Response(
+                {"detail": "New permission grants require an active membership and active account."},
+                status=409,
+            )
         permission_code = request.data.get("permission_code")
         effect = request.data.get("effect")
         reason = request.data.get("reason")

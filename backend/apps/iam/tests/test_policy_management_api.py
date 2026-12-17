@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -345,3 +346,43 @@ class HybridPermissionManagementAPITests(TestCase):
             event_code="iam.permission_grant.revoked",
             target_id=str(created.json()["id"]),
         ).exists())
+    def test_new_grants_require_active_membership_and_active_account(self):
+        url = f"/api/iam/memberships/{self.member_membership.pk}/permission-grants/"
+        payload = {
+            "permission_code": "planning.projects.view",
+            "effect": "ALLOW",
+            "reason": "Must require an active membership.",
+        }
+
+        self.member_membership.status = CommitteeMembership.Status.INACTIVE
+        self.member_membership.ended_at = timezone.now()
+        self.member_membership.end_reason = "RESIGNATION"
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
+
+        self._as(self.admin)
+        admin_response = self.client.post(url, payload, format="json")
+        self.assertEqual(admin_response.status_code, 409)
+
+        self._as(self.super_admin)
+        platform_response = self.client.post(url, payload, format="json")
+        self.assertEqual(platform_response.status_code, 409)
+        self.assertFalse(MembershipPermissionGrant.objects.filter(
+            membership=self.member_membership,
+            permission__code="planning.projects.view",
+            revoked_at__isnull=True,
+        ).exists())
+
+        self.member_membership.status = CommitteeMembership.Status.ACTIVE
+        self.member_membership.ended_at = None
+        self.member_membership.end_reason = None
+        self.member_membership.save(
+            update_fields=["status", "ended_at", "end_reason", "updated_at"]
+        )
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+
+        inactive_account_response = self.client.post(url, payload, format="json")
+        self.assertEqual(inactive_account_response.status_code, 409)
+
