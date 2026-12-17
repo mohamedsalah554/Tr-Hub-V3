@@ -365,6 +365,22 @@ class MemberAccountManagementAPITests(TestCase):
         target.refresh_from_db()
         self.assertTrue(target.is_active)
 
+    def test_other_end_reason_is_accepted_with_explanatory_notes(self):
+        self._as(self.admin)
+        target = User.objects.get(username=self.member.username)
+        response = self.client.post(
+            f"/api/iam/accounts/{target.pk}/deactivate/",
+            {"end_reason": "OTHER", "end_notes": "A documented exceptional reason."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        target.committee_membership.refresh_from_db()
+        self.assertEqual(target.committee_membership.end_reason, "OTHER")
+        self.assertEqual(
+            target.committee_membership.end_notes,
+            "A documented exceptional reason.",
+        )
+
     def test_deactivation_persists_end_details_and_audits_them(self):
         self._as(self.admin)
         target = User.objects.get(username=self.member.username)
@@ -446,9 +462,19 @@ class MemberAccountManagementAPITests(TestCase):
         self.assertTrue(target.is_active)
         self.assertEqual(membership.status, CommitteeMembership.Status.ACTIVE)
         self.assertIsNone(membership.ended_at)
+        self.assertIsNone(membership.end_reason)
+        self.assertEqual(membership.end_decision_number, "")
+        self.assertIsNone(membership.end_approved_by)
+        self.assertEqual(membership.end_approved_authority, "")
+        self.assertEqual(membership.end_notes, "")
+        self.assertIsNone(membership.ended_by)
         self.assertEqual(target.session_version, old_version + 2)
-        self.assertTrue(AuditEvent.objects.filter(
+        deactivation_event = AuditEvent.objects.get(
             event_code="iam.account.deactivated", target_id=str(target.pk), actor=second_admin
+        )
+        self.assertEqual(deactivation_event.metadata["membership_end"]["reason"], "RESIGNATION")
+        self.assertTrue(AuditEvent.objects.filter(
+            event_code="iam.account.activated", target_id=str(target.pk), actor=second_admin
         ).exists())
         self.assertTrue(AuditEvent.objects.filter(
             event_code="iam.account.activated", target_id=str(target.pk), actor=second_admin
