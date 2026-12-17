@@ -10,7 +10,7 @@ Status: **Approved physical design v1.0; implementation is partial and evolving.
 - This deployment has one committee only. Therefore no committee/tenant table or committee_id foreign key is introduced in this phase.
 - Organizational position is a reference concept, separate from system roles.
 - Committee roles and permissions use normalized tables to support multiple roles and explicitly assigned member permissions.
-- The existing Django `django_session` store remains the session payload store. A user-level session version is proposed to support reliable global revocation without storing raw session keys.
+- The existing Django `django_session` store remains the session payload store. The merged custom User model includes a `session_version` field intended to support global revocation without storing raw session keys; enforcement remains subject to end-to-end verification.
 - The names below are the approved logical/physical design names. Where a corresponding Django model is already merged, its actual model and migration are the implementation reference. Unimplemented constraints, indexes, fields, and operational behavior remain target requirements until separately implemented and tested.
 
 ## 2. Existing identity table extension
@@ -26,7 +26,7 @@ Retain Django's standard AbstractUser columns and existing fields:
 - `is_platform_super_admin` (boolean; existing conditional unique constraint permits at most one true row)
 - standard Django timestamps/name fields as provided by AbstractUser
 
-Proposed additions:
+Merged custom User model fields:
 - `session_version` — implemented in the merged custom User model as a positive integer with default 1; increment to revoke all active sessions for this account.
 - `must_change_password` BOOLEAN NOT NULL DEFAULT FALSE — implemented in the merged custom User model; set to TRUE for administrator-issued temporary credentials and enforce a mandatory first-login password change.
 
