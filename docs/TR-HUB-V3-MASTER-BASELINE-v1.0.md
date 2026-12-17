@@ -1,6 +1,6 @@
 # TR Hub V3 — Master Project Baseline v1.0
 
-**Status:** Approved project baseline; reconciled through merged PR #28  
+**Status:** Approved project baseline; reconciled through merged PR #30  
 **Reconciliation date:** 2026-12-17  
 **Repository:** `mohamedsalah554/Tr-Hub-V3`  
 **Main baseline commit at reconciliation:** `2b416c0d419676ab4cde9a7e393ff7962c8747e8`  
@@ -226,8 +226,8 @@ The exact order of remaining domain modules must follow their approved dependenc
 - **v1.0 reconciliation — 2026-12-17 (PR #21):** Reconciled the initial baseline through PR #20 and documented historical database evidence.
 - **v1.0 reconciliation — 2026-12-17 (PR #26):** Aligns the repository baseline and merged implementation history through PR #25, clarifies IAM implementation boundaries and the two open decisions, and updates the documentation reconciliation register.
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Updates the verified repository baseline through PR #27, records PR #26 and PR #27 in the merged history, and aligns the central decision register and documentation reconciliation status.
-- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, proposed):** Records the PR #28 squash merge commit and successful post-merge Main CI run, updates the documentation register, and advances the delivery sequence to Foundation and IAM acceptance.
-- **v1.0 membership lifecycle and hybrid role-permission decision reconciliation — 2026-12-17 (PR #30, proposed):** Records the approved membership lifecycle/rejoining rules and hybrid `ROLE_BASELINES` + controlled `RolePermission` target model in the decision register, IAM logical/physical target designs, and Foundation & IAM acceptance matrix. The current implementation remains unchanged.
+- **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 squash merge commit and successful post-merge Main CI run, updates the documentation register, and advances the delivery sequence to Foundation and IAM acceptance.
+- **v1.0 membership lifecycle and hybrid role-permission decision reconciliation — 2026-12-17 (PR #30, merged):** Records the approved membership lifecycle/rejoining rules and hybrid `ROLE_BASELINES` + controlled `RolePermission` target model in the decision register, IAM logical/physical target designs, and Foundation & IAM acceptance matrix. The current implementation remains unchanged.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
