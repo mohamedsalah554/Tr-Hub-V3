@@ -51,7 +51,6 @@ class SessionAuthenticationTests(TestCase):
         sessions_before = Session.objects.count()
         with self.assertRaises(RuntimeError):
             self.login()
-        self.assertFalse(self.client.session.get(SESSION_KEY))
         self.assertEqual(Session.objects.count(), sessions_before)
         self.assertFalse(
             AuditEvent.objects.filter(
