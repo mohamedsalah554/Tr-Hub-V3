@@ -142,7 +142,7 @@ All listed pull requests are merged. PR #26 and PR #27 are included in the verif
 - Leadership-seat uniqueness and protection against concurrent removal of the last active Admin are implemented and have corresponding tests.
 - Hybrid role-permission resolution, role customization APIs, individual-grant APIs, and role transitions are merged through PRs #32 and #33.
 - Structured membership end details and the corresponding API/UI/migration are merged in PR #34.
-- The approved permission policy is documented in the IAM Logical Design, Permission Matrix, and Permission Catalog. Full endpoint/resource/action acceptance remains outstanding.
+- The approved permission policy is documented in the IAM Logical Design, Permission Matrix, and Permission Catalog. Position-list read access is separated from assignment through `iam.positions.view` and `iam.positions.assign`. Full endpoint/resource/action acceptance remains outstanding.
 
 ### Audit Log
 - Append-only audit backend structures and account/security-related event coverage are merged.
