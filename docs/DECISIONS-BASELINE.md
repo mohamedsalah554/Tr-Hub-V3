@@ -13,7 +13,8 @@
 - Four committee leadership accounts: Chair (`ADMIN`), Deputy Chair (`DEPUTY_ADMIN`), Governorate Coordinator (`ADMIN`), Deputy Governorate Coordinator (`ADMIN`).
 - Other committee users receive `MEMBER` access with assigned permissions.
 - Organizational positions and technical system roles are separate concepts.
-- Login uses username + password. Email is optional; no OTP, invitation code, verification code, or public registration.
+- Login is username + password. The account model is username-only: there is no email field, and email is not an optional login or account attribute.
+- No OTP, invitation code, verification code, or public registration.
 - Display name mirrors username by default.
 - Member + account + membership + role provisioning must be atomic.
 
