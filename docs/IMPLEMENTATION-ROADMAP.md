@@ -1,9 +1,9 @@
 # TR Hub V3 — Implementation Roadmap
 
-**Status:** Approved delivery roadmap; reconciled through merged PR #30 and the Master Project Baseline  
-**Last reconciled:** 2026-12-17  
+**Status:** Approved delivery roadmap; repository status reconciled through merged PR #39 and the Master Project Baseline  
+**Last reconciled:** 2026-12-18  
 **Authoritative scope/status reference:** [Master Project Baseline v1.0](TR-HUB-V3-MASTER-BASELINE-v1.0.md)  
-**Repository baseline:** `main` at `2b416c0d419676ab4cde9a7e393ff7962c8747e8` (merged PR #30)
+**Repository baseline:** `main` at `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310` (merged PR #39; Main CI run #309 passed)
 
 This roadmap records merged milestones separately from work that remains incomplete or still requires acceptance verification. A passing CI run verifies the tested code in that run; it does not establish production deployment or full module acceptance. The repository baseline is the commit against which this reconciliation was checked; update it when a later verified main-branch change materially changes this roadmap.
 
@@ -13,9 +13,11 @@ This roadmap records merged milestones separately from work that remains incompl
 - [x] Independent V3 repository and project structure.
 - [x] Django backend and React/TypeScript/Vite frontend.
 - [x] Docker Compose development orchestration and environment template.
-- [x] Foundation backend app and basic endpoint/tests.
-- [x] Frontend theme-provider infrastructure exists in the merged application.
+- [x] Foundation backend app, public status endpoint, and focused configuration/status tests.
+- [x] Backend Arabic/English defaults and Africa/Cairo timezone configuration are present and tested.
+- [x] Frontend Light/Dark theme-provider infrastructure and system-preference fallback exist; full approved theme behavior remains open.
 - [x] Login and authenticated identity/session experience exists.
+- [ ] Complete Foundation services and APIs, account-persisted preferences, shared shell, notifications, reference data, and responsive/accessibility acceptance (tracked in the Foundation Acceptance Matrix).
 
 ### Accounts and IAM
 - [x] Custom username-only Django User model; email field is intentionally absent.
@@ -53,15 +55,17 @@ The PR history above records merged repository changes; it does not imply produc
 
 ## 2. Implemented in parts / acceptance still required
 
-- [ ] Complete end-to-end acceptance of Foundation, including the shared application shell, settings, notifications, common errors, and responsive behavior.
+- [ ] Implement and accept Foundation against the approved Parts 00–07 logical design. Current code contains only the Foundation app/status endpoint, backend locale/timezone configuration, initial frontend shell/theme pieces, and narrow tests; System Settings, persisted user preferences, complete shared shell, notifications, Reference Data Management, and full responsive/accessibility acceptance remain open.
 - [ ] Complete end-to-end acceptance of IAM authorization across every approved role/resource/action combination.
 - [ ] Review the canonical permission-evaluation path and verify parity with the approved permission matrix; do not change policy semantics.
 - [ ] Verify account lifecycle security end to end: forced-change restrictions, password reset/change, deactivation, session-version enforcement, and global session invalidation.
 - [ ] Verify temporary-password handling, including one-time display and non-persistence of plaintext.
 - [ ] Complete cross-module Audit Log event coverage and determine/implement the required user-facing review experience.
-- [ ] Verify Arabic/English and RTL/LTR behavior across the full application, not only the Members Management experience.
-- [ ] Verify Light/Dark theme behavior across Login and all authenticated routes.
-- [ ] Complete responsive acceptance on mobile and desktop for every delivered screen.
+- [ ] Implement the approved Arabic/English translation resolver, module-owned translation resources, account-persisted language preference, and centralized formatting service; verify RTL/LTR across the full application.
+- [ ] Implement the approved Light/Dark/System preference model with account persistence and centralized design tokens; verify all authenticated routes.
+- [ ] Implement the approved shared application shell, global navigation, shared states, Notification Center, error contract, and general Reference Data service/UI.
+- [ ] Complete the 15-area Foundation responsive/accessibility acceptance matrix across delivered screens and all nine modules as they become available.
+- [ ] Add a dedicated frontend test strategy; current CI runs the production build but no frontend test/lint command is configured.
 
 ## 3. Approved work not yet implemented
 
@@ -77,7 +81,7 @@ Members Management and Audit Log have partial merged implementations as describe
 
 ## 4. Documentation reconciliation sequence
 
-The remaining baseline-document consistency work is consolidated into one reviewed documentation PR. Future unrelated documentation changes should still use a bounded scope and must not accumulate open PRs.
+The current Foundation documentation reconciliation is being consolidated into one documentation-only PR on branch `docs/foundation-logical-design-v1`. The changes remain unmerged until the complete diff is reviewed and the project owner explicitly approves the PR. Future unrelated documentation changes should still use a bounded scope.
 
 - [x] README — PR #20, merged.
 - [x] Master Project Baseline v1.0 — PR #26, merged; reconciled through PR #25.
@@ -86,15 +90,20 @@ The remaining baseline-document consistency work is consolidated into one review
 - [x] Master Project Baseline — PR #28 merged; verified main baseline through PR #27 and documentation status reconciled.
 - [x] IAM Physical Database Design — PR #24, merged.
 - [x] IAM Logical Design, Permission Matrix, and Permission Catalog — PR #25, merged; approved IAM policy and implementation notes aligned.
+- [ ] Foundation Logical Design v1.0 — created on `docs/foundation-logical-design-v1`; pending documentation PR.
+- [ ] Foundation & IAM Acceptance Matrix v1.0 — Foundation sections expanded against current code and CI evidence on `docs/foundation-logical-design-v1`; IAM policy sections retained; pending documentation PR.
+- [ ] Master Project Baseline and Implementation Roadmap — Foundation status and current Main CI evidence reconciled on `docs/foundation-logical-design-v1`; pending documentation PR.
+- [ ] Decisions Baseline — add a concise pointer to the approved Foundation logical design; pending documentation PR.
 
 This register tracks documentation reconciliation, not implementation completion. The Master Project Baseline is authoritative for overall scope and high-level status; detailed IAM documents remain authoritative for IAM semantics and exact permission codes.
 
 ## 5. Approved delivery sequence
 
-1. Complete Foundation and IAM acceptance, including role/resource authorization coverage and account lifecycle security tests.
-2. Complete shared application foundations: full Arabic/English and RTL/LTR coverage, theme acceptance across all routes, responsive shell, common notifications, error handling, and reusable UI primitives.
-3. Implement the remaining approved modules in dependency order, with API authorization, automated tests, and user acceptance checks included in each module.
-4. Reassess deployment readiness separately, including a fresh read-only database/RLS review and a separately approved deployment/migration plan.
+1. Preserve the approved IAM semantics and close any remaining IAM acceptance gates recorded in the IAM matrix.
+2. Complete Foundation technical design for each implementation slice, beginning with shared service contracts and persistence boundaries; the approved logical design is the source of intended behavior, not a substitute for technical design.
+3. Implement Foundation incrementally in dependency order: shared configuration/preferences and localization/theme foundations; application shell and shared states; notifications/error handling; general reference data; then cross-module responsive/accessibility acceptance. Keep each slice separately tested and reviewed.
+4. Integrate each of the nine modules with Foundation services and IAM as that module is implemented; do not create duplicate cross-cutting services inside modules.
+5. Reassess deployment readiness separately, including a fresh read-only database/RLS review and a separately approved deployment/migration plan.
 
 The exact order of the remaining domain modules should follow their approved dependencies and be confirmed before implementation begins. This roadmap does not authorize new modules or change the approved scope.
 
@@ -125,6 +134,7 @@ The exact order of the remaining domain modules should follow their approved dep
 - **v1.0 reconciliation — 2026-12-17 (PR #28, merged):** Consolidated the remaining Decisions Baseline and Master Project Baseline consistency updates against merged PR #27.
 - **v1.0 post-merge reconciliation — 2026-12-17 (PR #29, merged):** Records the PR #28 merge commit and successful post-merge CI.
 - **v1.0 policy reconciliation — 2026-12-17 (PR #30, merged), later clarified:** Records the hybrid role-permission target model and the clarified membership end-details behavior; broader lifecycle changes are not in scope.
+- **v1.0 Foundation documentation reconciliation — 2026-12-18 (branch `docs/foundation-logical-design-v1`, pending PR):** Adds the consolidated Foundation logical design, current implementation acceptance matrix, and reconciles roadmap milestones with Main commit `2ce3b9e7d5cbf6cc9967585ad4e75c29e950b310` and CI run #309.
 - This reconciliation is documentation-only. It does not authorize production database mutations, deployment, or automatic PR merges.
 
 ## Approved hybrid IAM policy — consolidated decision 2026-12-17
