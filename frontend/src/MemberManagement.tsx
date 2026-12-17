@@ -441,8 +441,8 @@ export default function MemberManagement({ language }: { language: Language }) {
               <td><div className="mm-row-actions">
                 {account && membership && !protectedAccount && active && has('iam.accounts.deactivate') && <button type="button" onClick={() => { setEndingMember(member); setEndReason('RESIGNATION'); setEndDecisionNumber(''); setEndApprovedAuthority(''); setEndNotes('') }} disabled={isBusy}>{t.deactivate}</button>}
                 {account && membership && !protectedAccount && !active && has('iam.accounts.activate') && <button type="button" onClick={() => void runAction(member, 'activate')} disabled={isBusy}>{t.activate}</button>}
-                {account && membership && !protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
-                {account && membership && !protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
+                {account && !protectedAccount && has('iam.passwords.reset') && <button type="button" onClick={() => void runAction(member, 'reset-password')} disabled={isBusy}>{t.reset}</button>}
+                {account && !protectedAccount && has('iam.sessions.revoke_all') && <button type="button" onClick={() => void runAction(member, 'revoke-sessions')} disabled={isBusy}>{t.revoke}</button>}
                 {membership && has('iam.roles.assign') && membershipStatus !== 'INACTIVE' && !isSelf && (membership.role !== 'ADMIN' || access?.is_platform_super_admin) && <div className="mm-role-change">
                   <select aria-label={t.roleSelection} value={roleDrafts[member.user_id] ?? membership.role ?? ''} onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))} disabled={isBusy}>
                     {['MEMBER', 'DEPUTY_ADMIN', ...(access?.is_platform_super_admin ? ['ADMIN'] : [])].map(role => <option key={role} value={role}>{roleName(role)}</option>)}
