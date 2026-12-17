@@ -64,11 +64,16 @@ The four leadership positions are distinct even where their technical system rol
 |---|---|---|
 | id | BIGINT | Primary key |
 | user_id | BIGINT | Required FK to accounts_user; indexed, not globally unique |
-| current-membership key | — | Partial unique constraint/index ensuring at most one current membership per user; historical ended rows remain permitted |
 | position_id | BIGINT | Required FK to iam_organizationalposition |
 | status | VARCHAR(16) | `PENDING`, `ACTIVE`, `SUSPENDED`, `INACTIVE` |
 | joined_at | TIMESTAMPTZ | Nullable |
-| ended_at | TIMESTAMPTZ | Nullable |
+| ended_at | TIMESTAMPTZ | Nullable; required when status is INACTIVE |
+| end_reason | VARCHAR(40) | Nullable while current; required when status is INACTIVE |
+| end_decision_number | VARCHAR(100) | Optional administrative decision reference |
+| end_approved_by_id | BIGINT | Optional FK to accounts_user for approving authority |
+| end_approved_authority | VARCHAR(200) | Optional authority name/description when not represented by a user account |
+| end_notes | TEXT | Optional explanatory notes |
+| ended_by_id | BIGINT | Optional FK to accounts_user who recorded the end |
 | created_at / updated_at | TIMESTAMPTZ | Required |
 
 Verified current implementation:
@@ -90,6 +95,40 @@ Approved lifecycle alignment (project-owner decision, 2026-12-17):
 - Tasks/projects follow the approved manual-reassignment and audit rules in the Logical Design and Decisions Baseline.
 
 These are approved target-design requirements, not evidence of implementation or production schema state.
+
+### Required membership constraints and lifecycle history
+
+Constraints and indexes for the approved target:
+- Foreign key from membership user_id to accounts_user; do not make user_id globally unique.
+- Partial unique index on user_id for current memberships, where status is one of PENDING, ACTIVE, or SUSPENDED. This allows multiple INACTIVE historical rows but prevents two simultaneous current memberships, including duplicate pending records.
+- Check constraint: ACTIVE and PENDING require ended_at IS NULL and end_reason IS NULL; INACTIVE requires ended_at and end_reason; SUSPENDED keeps ended_at NULL. Validate the exact constraint against the final service transition model before migration authoring.
+- Index membership user_id, status, position_id, and ended_at for history and operational lookup.
+- Enforce allowed state transitions in a single transactional lifecycle service; model/database constraints must prevent invalid terminal reactivation.
+
+### iam_membership_suspension — suspension/resumption periods
+
+One row represents one suspension cycle. A membership may have multiple rows over time.
+
+| Column | Type | Rules |
+|---|---|---|
+| id | BIGINT | Primary key |
+| membership_id | BIGINT | Required FK to iam_committeemembership |
+| started_at | TIMESTAMPTZ | Required |
+| reason | TEXT | Required |
+| expected_return_at | TIMESTAMPTZ | Nullable |
+| issued_by_id | BIGINT | Required FK to accounts_user |
+| resumed_at | TIMESTAMPTZ | Nullable until resumed |
+| resumed_approved_by_id | BIGINT | Nullable FK to accounts_user; required when resumed |
+| resume_notes | TEXT | Optional |
+| created_at / updated_at | TIMESTAMPTZ | Required |
+
+Constraints:
+- A membership may have multiple suspension periods, but no more than one unclosed suspension period at a time.
+- Resumption closes the current period and records the actual return and approving actor; prior periods remain retained.
+- Suspension and resumption operations, including changes to position/roles/grants during suspension, are separately recorded in the append-only Audit Log.
+- A suspended membership's previous position, role assignments, and grants remain associated with that membership. New assignments or changes during suspension must be explicit and audited.
+
+End-reason values are controlled reference values or validated codes supporting RESIGNATION, TERM_END, ADMINISTRATIVE_DECISION, REMOVAL, VOLUNTARY_WITHDRAWAL, INACTIVITY, and OTHER. OTHER requires explanatory notes. The final catalog may evolve without losing the original reason recorded on each ended membership.
 
 A user account can exist without a committee membership (required for the platform Super Admin).
 
