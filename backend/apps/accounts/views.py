@@ -44,6 +44,10 @@ class LoginView(APIView):
         with transaction.atomic():
             login(request, user)
             request.session["accounts_session_version"] = user.session_version
+            # SessionMiddleware normally saves after the view returns. Persist now
+            # so the DB-backed session row rolls back if audit persistence fails.
+            request.session.save()
+            request.session.modified = False
             record_event(
                 event_code="auth.login.succeeded",
                 actor=user,
@@ -51,10 +55,6 @@ class LoginView(APIView):
                 target_id=user.pk,
                 request=request,
             )
-            # SessionMiddleware normally saves the session after the view returns.
-            # Save it here so the DB-backed session row shares this transaction.
-            request.session.save()
-            request.session.modified = False
         return Response({"user": LoginView.serialize_user(user)})
 
     @staticmethod
