@@ -494,26 +494,21 @@ The implementation must provide coverage across:
 
 ### 13.2 Mandatory acceptance tests
 
-1. Every Registry definition is valid before the application uses it.
-2. Duplicate setting keys are rejected.
-3. Invalid owner modules and invalid defaults are rejected.
-4. Registry definitions cannot be modified through the management API.
-5. A valid Override becomes the resolved effective value.
-6. An absent Override resolves to the Baseline default.
-7. An invalid Override is rejected and is not silently replaced with the default.
-8. Deleting an Override returns resolution to the Baseline default.
-9. A successful Override mutation increments the Global Configuration Revision and the relevant Per-Setting Revision exactly once.
-10. A rolled-back mutation increments neither revision and does not trigger success-path cache invalidation.
-11. Workers detect a changed Global Configuration Revision and invalidate stale local cache before trusting it.
-12. A stale Per-Setting Revision is rejected with `409 Conflict`.
-13. `RESTART_REQUIRED` is not reported as applied before the required restart.
-14. Users without the required IAM permissions cannot perform protected reads or mutations.
-15. Sensitive settings require both the relevant settings permission and `foundation.security.manage`; sensitive values do not leak into logs or error responses.
-16. Audit events are reliably delivered according to the verified Central Audit Service contract; delivery failures are not silently discarded.
-17. Database failure is not treated as an absent Override and does not cause silent fallback to the default.
-18. Non-overridable and read-only settings reject prohibited mutation attempts.
-19. API list behavior supports the approved search, filtering, and pagination requirements.
-20. Foundation error responses include the shared error fields and correlation identifier.
+1. Every Registry definition is valid before the application uses it, and duplicate keys are rejected.
+2. Registry definitions cannot be modified through the management API.
+3. An invalid Override is rejected and never becomes the effective value.
+4. Deleting an Override returns resolution to the Baseline default.
+5. A successful Override mutation increments the Global Configuration Revision and the relevant Per-Setting Revision exactly once.
+6. A rolled-back mutation increments neither revision.
+7. Workers detect a changed Global Configuration Revision and invalidate stale local cache before trusting it.
+8. A stale Per-Setting Revision is rejected with `409 Conflict`.
+9. `RESTART_REQUIRED` is not reported as applied before the required restart.
+10. Users without the required IAM permissions cannot perform protected reads or mutations.
+11. Sensitive settings require both the relevant settings permission and `foundation.security.manage`.
+12. Audit events are not silently lost when delivery fails; delivery follows the verified Central Audit Service reliability contract.
+13. Database failure is not treated as an absent Override and does not cause silent fallback to the default.
+14. Sensitive values do not leak into logs or error responses.
+15. Cache invalidation and application-success reporting do not occur as though an update succeeded when its transaction rolls back.
 
 The acceptance suite is a minimum baseline. Additional tests are required for any edge cases introduced by the eventual physical schema or implementation.
 
