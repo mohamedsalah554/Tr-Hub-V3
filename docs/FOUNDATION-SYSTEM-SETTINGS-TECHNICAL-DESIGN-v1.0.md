@@ -90,11 +90,12 @@ Each definition uses a consistent schema.
 | Field | Requirement | Meaning |
 |---|---|---|
 | `key` | Required | Globally unique setting identifier |
+| `category` | Required | User-facing grouping used by the settings categories API |
 | `namespace` | Required | Logical grouping for the setting |
 | `owner_module` | Required | Module responsible for the setting |
 | `data_type` | Required | One of the approved setting data types |
 | `default_value` | Required | Baseline default value |
-| `description` | Required | Human-readable purpose of the setting |
+| `description` | Optional metadata | Human-readable purpose of the setting |
 | `validation_rules` | Required when applicable | Type-specific constraints |
 | `allowed_values` | Conditional | Allowed values for enumerated settings |
 | `is_sensitive` | Required | Whether additional sensitive-setting protection applies |
@@ -291,9 +292,9 @@ If the transaction rolls back:
 
 Optimistic concurrency is mandatory.
 
-- The client submits the Per-Setting Revision it read.
-- The server compares it with the current revision within the update transaction.
-- A mismatch returns `409 Conflict`.
+- The client submits the Per-Setting Revision it read as the expected per-setting revision.
+- The server performs the revision comparison and Override write as one atomic compare-and-write operation within the update transaction (using an appropriate row lock or conditional update in the eventual implementation).
+- Concurrent requests using the same prior revision cannot both succeed; after the first commits, the other receives `409 Conflict`.
 - The client must reload the setting and let the administrator decide whether to submit a new change.
 - The server must not silently overwrite a newer value with a stale request.
 
@@ -342,6 +343,7 @@ The endpoints from the approved Logical Design remain unchanged.
 A setting response should distinguish definition metadata from mutable configuration state and expose, subject to authorization:
 
 - `key`
+- `category`
 - `namespace`
 - `owner_module`
 - `data_type`
@@ -354,15 +356,16 @@ A setting response should distinguish definition metadata from mutable configura
 - `is_sensitive`
 - `application_policy`
 - `application_status`
-- `revision`
+- `per_setting_revision` — the concurrency token for this setting's Override state.
 
-The exact serialization details and enum labels are finalized in the API implementation contract. Sensitive values must not be returned to callers who lack the additional security permission.
+The Global Configuration Revision is an internal cache-consistency mechanism and is not interchangeable with the per-setting concurrency token. The exact serialization details and enum labels are finalized in the API implementation contract. Sensitive values must not be returned to callers who lack the additional security permission.
 
 ### 9.3 Mutation contract
 
 - PATCH accepts only explicitly permitted Override input fields; it does not accept Registry-definition changes.
 - DELETE removes the Override, not the setting definition.
 - Requests use explicit serializers/allowlists to prevent mass assignment.
+- PATCH must include the expected per-setting revision used for optimistic concurrency; the exact wire-field name is finalized in the API implementation contract.
 - Every endpoint enforces backend IAM authorization.
 - List endpoints support the approved search, filtering, and pagination behavior.
 - Error responses use the shared Foundation error contract: `code`, `message`, `details`, `correlation_id`, and `timestamp`.
