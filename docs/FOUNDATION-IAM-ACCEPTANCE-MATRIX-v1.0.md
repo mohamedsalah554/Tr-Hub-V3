@@ -225,7 +225,7 @@ The matrix describes the approved role model and the current implementation inte
 | Acceptance area | Current evidence | Status | Required acceptance |
 |---|---|---|---|
 | Global header | Initial top bar and language control exist | Partial | Implement approved logo, sidebar toggle, title/breadcrumbs, notifications, language, theme, and profile controls |
-| Global sidebar and responsive drawer | No approved global sidebar/navigation implementation found in reviewed `App.tsx` | Not implemented | Implement desktop expanded/collapsed, tablet compact/expanded, and mobile drawer behavior |
+| Global navigation and responsive behavior | No approved global sidebar/navigation implementation found in reviewed `App.tsx` | Not implemented | Implement Desktop expanded/collapsed Sidebar, Tablet expanded/icon-only Sidebar, and Mobile fixed bottom Navigation Bar with Command Center, Modules, My Tasks, and More. More must open a full navigation page; no Mobile Sidebar Drawer is permitted. |
 | Modules page and internal navigation boundary | Current UI exposes dashboard and Members Management; nine-module hub is not present | Partial | Implement Modules landing page and keep module internal navigation owned by each module |
 | Command Center and My Tasks | No approved aggregate views found | Not implemented | Implement Command Center and aggregate My Tasks without creating a separate domain module |
 | Administration navigation and IAM visibility | Members Management view exists; complete approved Administration group and permission-filtered navigation not evidenced | Partial | Implement System Settings, User & Access Management, Audit Log, and Reference Data entries with IAM-controlled visibility |
