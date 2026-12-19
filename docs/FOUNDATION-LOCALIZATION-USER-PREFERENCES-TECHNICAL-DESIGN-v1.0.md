@@ -1,6 +1,6 @@
 # Foundation Localization & User Preferences — Technical Design v1.0
 
-**Status:** Proposed for review  
+**Status:** Approved — coordinated v1.0  
 **Scope:** Foundation Part 02 — Localization and User Preferences  
 **Document type:** Technical design only  
 **Baseline:** TR Hub V3 Foundation Logical Design v1.0 and Foundation Technical Architecture v1.0
@@ -470,3 +470,144 @@ This change is documentation-only:
 - Does not modify database schema or migrations.
 - Does not add seed data or RLS policies.
 - Does not change IAM, audit, deployment, or runtime configuration.
+
+
+---
+
+## 16. Coordinated Preference Contract — Part 02 / Part 03 (Approved)
+
+This section is the authoritative coordinated contract shared with Foundation Part 03 — Theme Management Technical Design v1.0. Where an earlier section in this document describes a language-only preference record or language-only API payload, this section supersedes that earlier wording. Part 02 and Part 03 must be implemented as one coherent Foundation preference capability.
+
+### 16.1 Single UserPreference record
+
+Foundation owns exactly one logical `UserPreference` record per account. The coordinated record contains:
+
+| Field | Meaning |
+|---|---|
+| `account_id` | Stable account identity and one-to-one owner |
+| `language_code` | `ar` or `en`; default `ar` |
+| `theme_mode` | `light`, `dark`, or `system`; default `system` |
+| `preferences_revision` | Backend-managed monotonically increasing revision for the complete preference record |
+
+There is no separate Theme preference entity, Theme preference service, or Theme-specific revision. Foundation owns the complete record and the shared preference service. Accounts remains the identity/authentication owner and must not directly mutate Foundation preference persistence.
+
+For a newly provisioned account, the logical defaults are `language_code = ar`, `theme_mode = system`, and initial `preferences_revision = 1`. Physical defaults, constraints, and migration details remain deferred to Physical Database Design.
+
+### 16.2 One canonical API
+
+The shared API is:
+
+- `GET /api/foundation/preferences/me/`
+- `PATCH /api/foundation/preferences/me/`
+
+A successful GET returns the complete current preference representation, including:
+
+```json
+{
+  "language_code": "ar",
+  "theme_mode": "system",
+  "preferences_revision": 1
+}
+```
+
+PATCH accepts one or both mutable preference fields and requires the revision the client last read. Examples:
+
+```json
+{
+  "language_code": "en",
+  "expected_revision": 1
+}
+```
+
+```json
+{
+  "theme_mode": "dark",
+  "expected_revision": 2
+}
+```
+
+A request may update both `language_code` and `theme_mode` together. The backend rejects unsupported values, unknown fields, ownership fields, and requests missing a valid `expected_revision`. The account identity is derived exclusively from the authenticated request.
+
+### 16.3 One revision and atomic partial updates
+
+- `preferences_revision` applies to the entire UserPreference record, not separately to language and theme.
+- Every successful value-changing update increments the revision exactly once.
+- A no-op update may return the current representation without incrementing the revision.
+- The backend validates the expected revision and applies the requested field changes atomically.
+- A stale expected revision returns HTTP `409 Conflict` with the current revision/context according to the shared API error contract.
+- On conflict, the client refetches the complete authoritative record and reapplies only the field(s) the user intended to change, using a bounded retry policy.
+- A partial PATCH must never overwrite an unrelated field with a stale client value.
+- Concurrent language and theme changes therefore cannot silently erase each other.
+- This revision is independent of the System Settings configuration revision defined in Part 01.
+
+### 16.4 Authentication lifecycle and defaults
+
+| Lifecycle | Language | Theme |
+|---|---|---|
+| Guest initial state | Arabic | System |
+| Guest temporary selection | Local temporary choice | Local temporary choice |
+| Successful login | Saved account preference | Saved account preference |
+| Logout | Arabic | System |
+| Account switch | New account preference after identity verification | New account preference after identity verification |
+| New account | Arabic | System |
+
+Guest choices are not persisted to the account. On login, the authenticated account's values replace guest state. On logout, the previous account's active preference context is cleared and the guest baseline is restored. Account switching must not reuse the previous account's cache or active state.
+
+### 16.5 Shared account-specific cache
+
+A single optional frontend cache may be used to reduce visual delay or support temporary recovery. It is a performance/recovery aid only; the backend remains the source of truth.
+
+The cache representation includes:
+- `account_id` — stable internal account identifier, never username as the key.
+- `language_code`
+- `theme_mode`
+- `preferences_revision`
+- `schema_version`
+
+Trust and lifecycle rules:
+1. Verify the authenticated identity before reading or applying any account cache.
+2. Accept a cache only when its account ID and schema version match the verified account and supported client schema.
+3. Create or refresh the cache only after a successful authoritative backend response.
+4. After a successful PATCH, replace the cache with the complete authoritative preference representation and returned revision.
+5. Ignore stale revisions; a newer backend revision supersedes older cache state.
+6. A failed save must not advance the cached revision or overwrite the last confirmed cache.
+7. Logout/account switch isolates or clears the active account cache context.
+8. Cache migration is frontend-only and must never mutate backend preferences. Unsupported/corrupt cache is discarded.
+9. localStorage failure must not block the application; use safe guest defaults (Arabic/System) until backend preferences are available.
+10. Never store passwords, session tokens, or other secrets in this cache.
+
+### 16.6 Language and theme activation semantics
+
+Language:
+- For an authenticated user, persist the requested language successfully before activating it as the account's durable active language.
+- If persistence fails, keep the currently active language and show an error in that language.
+- Guest language switching is local and temporary.
+
+Theme:
+- Apply the selected visual mode immediately for responsiveness, then persist it through the shared API.
+- If persistence fails, keep the selected theme as a temporary UI choice, visibly report the save failure, and retain the last confirmed backend/cache value and revision.
+- The temporary visual choice must not be represented as saved.
+- On reload/session recovery, the backend's authoritative value wins.
+
+### 16.7 Login/current-user integration
+
+Login and current-user identity responses may expose a preference snapshot obtained through the Foundation preference service to support bootstrap. The canonical preference representation and mutation contract remain owned by Foundation and the canonical GET/PATCH endpoints remain authoritative. Accounts must not create or own a parallel preference model.
+
+### 16.8 Coordinated acceptance requirements
+
+The combined Part 02/03 implementation must prove:
+- Exactly one Foundation-owned preference record per account.
+- One canonical API and one shared service for language and theme.
+- Correct defaults and guest/login/logout/account-switch lifecycle.
+- Identity verification before cache access.
+- One monotonically increasing record revision and atomic updates.
+- HTTP 409 handling with bounded refetch/reapply of intended fields only.
+- No lost update when language and theme are changed concurrently.
+- Language activation only after successful persistence.
+- Immediate temporary theme activation with explicit failure feedback and no false save claim.
+- Backend authority after reload and recovery.
+- No separate theme preference table/service/revision and no duplicate authorization system.
+
+### 16.9 Scope reminder
+
+This coordinated contract is approved as technical documentation only. It does not authorize source-code changes, dependency changes, database schema changes, migrations, seed data, RLS changes, deployment, or runtime configuration changes.
