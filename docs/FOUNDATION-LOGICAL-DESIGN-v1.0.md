@@ -289,9 +289,11 @@ Specific header elements may be hidden in a page context when appropriate, witho
 ### 8.2 Sidebar and navigation
 
 - Desktop: sidebar is visible by default, initially expanded, and can be collapsed or expanded.
-- Tablet: sidebar can be collapsed to icons or expanded to icons and labels.
-- Mobile: sidebar becomes a drawer opened and closed through the header control; it closes after a navigation selection.
-- Sidebar state is persisted on the same device.
+- Tablet: sidebar remains available and can be collapsed to icons or expanded to icons and labels.
+- Mobile: no global sidebar and no mobile sidebar drawer are rendered. A fixed bottom Mobile Navigation Bar replaces the sidebar.
+- The Mobile Navigation Bar contains four entries: Command Center, Modules, My Tasks, and More. More opens a dedicated full navigation page, not a drawer or overlay.
+- The Sidebar Toggle is hidden on mobile. The mobile Notifications Drawer is a separate notification interface and remains available.
+- Desktop and Tablet sidebar state, and the Administration group's expanded/collapsed state, are persisted locally per account on the same device. Mobile More-page state is not persisted.
 - All navigation supports RTL/LTR.
 
 The global sidebar contains:
@@ -310,7 +312,7 @@ Command Center is the platform starting point and overview. My Tasks is an aggre
 
 Notifications and Profile are available in the global header only, not duplicated in the sidebar.
 
-Visibility of administrative navigation is governed by IAM permissions. Committee Admins do not gain Platform Security or Audit Log access through Foundation. Platform Super Admin authority remains governed by the approved IAM model.
+Visibility of administrative navigation is governed by effective IAM permissions. Platform Super Admin has all Audit Log capabilities, including configuration management, subject to the structural prohibition on `auditlog.records.delete`. Committee ADMIN may read permitted audit records/events and manage permitted audit views, but does not receive `auditlog.configuration.manage`. DEPUTY_ADMIN may view limited operational audit events only and does not receive Audit Log configuration permissions. MEMBER has no general Audit Log access. Foundation does not define or expand these permissions; IAM remains authoritative.
 
 ### 8.3 Responsive shell behavior
 
