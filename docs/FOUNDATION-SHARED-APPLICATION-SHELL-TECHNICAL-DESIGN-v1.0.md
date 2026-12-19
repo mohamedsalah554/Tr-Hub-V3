@@ -44,15 +44,15 @@ The shell is owned by Foundation. Business modules must consume it rather than i
 
 ## 3. Application Areas
 
-### 3.1 Public / Authentication Area
+### 3.1 Authentication / Pre-Application Area
 
 The following pages use AuthenticationLayout and do not render the authenticated application shell:
 
-- Login.
-- Initial Committee Admin Bootstrap.
-- Forced Password Change.
+- Login — the anonymous authentication entry point.
+- Initial Committee Admin Bootstrap — a protected setup route accessible only to an already authenticated and authorized Platform Super Admin; it is not public registration.
+- Forced Password Change — available only within the authenticated identity lifecycle when IAM requires the user to change the temporary password.
 
-The initial Committee Admin bootstrap is not public registration. It is accessible only to an authenticated and authorized Platform Super Admin.
+These pages share the no-shell layout, but they do not share the same access conditions. The bootstrap route must never be exposed as anonymous self-registration.
 
 ### 3.2 Authenticated Application Area
 
@@ -264,13 +264,7 @@ It contains four primary entries:
 
 The More entry opens a dedicated full navigation page.
 
-The page provides access to:
-
-- Administration entries available to the current user.
-- Other shared navigation destinations not included in the four primary entries.
-- Relevant account navigation shortcuts where appropriate.
-
-Administration entries are displayed according to effective IAM permissions.
+The page provides access to Administration entries and other shared navigation destinations not included in the four primary entries. Administration entries are displayed according to effective IAM permissions. Account information, account settings, and logout remain in the Global Header Profile Menu and are not duplicated here.
 
 The More page is not a Drawer or overlay navigation panel.
 
@@ -386,16 +380,17 @@ The approved access policy is:
 
 | Principal | Access |
 |---|---|
-| Platform Super Admin | Full Audit Log capabilities, including configuration management |
-| Committee ADMIN | Read permitted audit records and events |
-| DEPUTY_ADMIN | Read limited operational events only |
+| Platform Super Admin | All Audit Log capabilities, including configuration management, subject to structural restrictions |
+| Committee ADMIN | Read permitted audit records/events and manage permitted audit views |
+| DEPUTY_ADMIN | View limited operational audit events only |
 | MEMBER | No general Audit Log access |
 
 Additional restrictions:
 
-- Committee ADMIN does not receive `auditlog.configuration.manage`.
-- DEPUTY_ADMIN does not receive Audit Log configuration permissions.
-- Platform Super Admin retains all catalog permissions subject to structural restrictions.
+- Committee ADMIN's read access maps to `auditlog.records.view`; permitted view management is limited to the scope granted by the IAM Permission Matrix. Committee ADMIN does not receive `auditlog.configuration.manage`.
+- DEPUTY_ADMIN's limited operational-event access maps to `auditlog.operational_events.view` and does not include Audit Log configuration permissions.
+- `auditlog.configuration.manage` is reserved to Platform Super Admin.
+- Platform Super Admin retains all applicable catalog permissions subject to structural restrictions.
 - Audit records are append-only.
 - `auditlog.records.delete` is prohibited for every principal, including Platform Super Admin.
 
@@ -460,8 +455,8 @@ Tooltips are supplementary and must never be the only accessible label.
 
 ### 12.5 Mobile Touch Accessibility
 
-- Touch targets must meet WCAG 2.2 AA requirements.
-- Target a minimum of 44 × 44 CSS pixels where practical, with 48 × 48 preferred.
+- Project design target: every mobile touch target must be at least 44 × 44 CSS pixels; aim for 48 × 48 CSS pixels where layout permits.
+- This 44 × 44 target is the project's design minimum and must not be described as the normative WCAG 2.2 AA minimum. Applicable WCAG 2.2 criteria must be assessed independently.
 - Active navigation must be identifiable without color alone.
 - Safe areas must be respected.
 - The bottom navigation must not obscure page content.
